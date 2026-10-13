@@ -63,6 +63,24 @@ theme, and language buttons sit beside it. Set `github` in `src/config/site.ts`
 to change the new-tab profile link. The RSS feed and its autodiscovery link remain
 available, though RSS is no longer a navbar item.
 
+The footer is a persistent centered glass card in normal document flow after the
+page content. Its compact view centers the blog name above copyright. Continued
+scrolling at the page bottom grows the card and moves its title to the top,
+reveals published-post count, latest update date and content license in the middle,
+and moves copyright to the bottom left as the Astro/theme credit enters at the
+bottom right. On narrow screens the credit wraps within its right-hand column.
+Text translates and fades at its natural font size while the glass remains live.
+Identity, copyright year and content license are set in `src/config/footer.ts`.
+The update date is the newest `updatedDate` or `pubDate` among published posts;
+drafts are excluded, and an empty blog displays "No posts yet".
+
+Expansion adds real document height and follows the new bottom, leaving a gap
+after the content. Width is capped at 620px. Scrolling up collapses the footer.
+End/Page Down expand it at the bottom; upward navigation keys and Escape collapse
+it. Nested scroll areas and form controls retain their own gestures. Reduced
+motion removes interpolation; without JavaScript, all footer text is visible in
+normal flow. Expansion resets on client navigation. No menu or buttons are added.
+
 The About profile is configured in `src/config/about.ts`. Set `avatarPath` to a
 file path relative to `public/`, such as `images/avatar.jpg`. The blog base path
 is added automatically. An empty path displays the configured initials; an image

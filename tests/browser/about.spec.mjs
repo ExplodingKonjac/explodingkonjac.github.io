@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { aboutProfile } from '../../components/blog/src/config/about.ts';
+import { blogUrl } from '../../components/blog/src/config/site.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://uapis.cn/**', (route) => route.abort());
 });
 
-test('About renders the placeholder profile card and localized metadata', async ({
+test('About renders the configured profile card and localized metadata', async ({
   page,
 }) => {
   await page.goto('/blog/about/');
@@ -18,7 +20,22 @@ test('About renders the placeholder profile card and localized metadata', async 
   await expect(page.locator('.about-card > .glass-surface')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('About');
   await expect(page.locator('.about-profile h2')).toHaveText('Your Name');
-  await expect(page.locator('.about-avatar')).toHaveText('YN');
+  if (aboutProfile.avatarPath) {
+    const avatar = page.locator('.about-avatar img');
+    await expect(avatar).toHaveAttribute(
+      'src',
+      blogUrl(aboutProfile.avatarPath),
+    );
+    await expect
+      .poll(() =>
+        avatar.evaluate((node) => node.complete && node.naturalWidth > 0),
+      )
+      .toBe(true);
+  } else {
+    await expect(page.locator('.about-avatar')).toHaveText(
+      aboutProfile.initials,
+    );
+  }
   await expect(page.locator('.about-facts .about-fact')).toHaveCount(3);
   await expect(page.locator('.about-links a')).toHaveText([
     'GitHub',
@@ -27,15 +44,15 @@ test('About renders the placeholder profile card and localized metadata', async 
   ]);
 
   const links = page.locator('.about-links a');
-  await expect(links.nth(0)).toHaveAttribute(
-    'href',
-    'https://github.com/your-handle',
-  );
-  await expect(links.nth(0)).toHaveAttribute('target', '_blank');
-  await expect(links.nth(0)).toHaveAttribute('rel', /noopener/);
-  await expect(links.nth(1)).toHaveAttribute('href', 'mailto:you@example.com');
-  await expect(links.nth(1)).not.toHaveAttribute('target', /.+/);
-  await expect(links.nth(2)).toHaveAttribute('href', 'https://example.com');
+  for (const [index, link] of aboutProfile.links.entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', link.href);
+    if (link.external) {
+      await expect(links.nth(index)).toHaveAttribute('target', '_blank');
+      await expect(links.nth(index)).toHaveAttribute('rel', /noopener/);
+    } else {
+      await expect(links.nth(index)).not.toHaveAttribute('target', /.+/);
+    }
+  }
 
   const about = page.locator('[data-nav="about"]');
   await expect(about).toHaveAttribute('aria-current', 'page');

@@ -1,0 +1,344 @@
+---
+import GlassSurface from './GlassSurface.astro';
+import { footerInfo } from '../config/footer';
+import { publishedPosts, formatDate } from '../lib/posts';
+
+const posts = (await publishedPosts()).filter((post) => !post.data.draft);
+const lastUpdate = posts.reduce<Date | undefined>((latest, post) => {
+  const date = post.data.updatedDate ?? post.data.pubDate;
+  return !latest || date > latest ? date : latest;
+}, undefined);
+const countParams = JSON.stringify({ count: posts.length });
+---
+
+<div class="footer-slot">
+  <footer
+    class="site-footer glass glass-clear"
+    transition:persist="blog-footer"
+    transition:animate="none"
+  >
+    <GlassSurface />
+    <p class="footer-title">{footerInfo.title}</p>
+    <div class="footer-details">
+      <p class="footer-statistics">
+        <span data-i18n="footer.postCount" data-i18n-params={countParams}>
+          {posts.length} posts
+        </span>
+        <span class="footer-stat-separator" aria-hidden="true">
+          ·
+        </span>
+        <span class="footer-updated">
+          <span data-i18n="footer.lastUpdate">Last updated:</span>{' '}
+          {lastUpdate ? (
+            <time datetime={lastUpdate.toISOString()} data-ui-date>
+              {formatDate(lastUpdate)}
+            </time>
+          ) : (
+            <span data-i18n="footer.noUpdate">No posts yet</span>
+          )}
+        </span>
+      </p>
+      <p class="footer-license">
+        <span data-i18n="footer.contentLicense">Content license:</span>{' '}
+        <span>{footerInfo.contentLicense}</span>
+      </p>
+    </div>
+    <div class="footer-bottom">
+      <p class="footer-copyright">
+        © {footerInfo.copyrightYear} by {footerInfo.author}
+      </p>
+      <p class="footer-credit">Powered by Astro, theme designed by me</p>
+    </div>
+  </footer>
+</div>
+
+<script>
+  import { refreshGlass } from '../lib/glass';
+
+  const footer = document.querySelector<HTMLElement>('.site-footer')!;
+  const surface = footer.querySelector<HTMLElement>('.glass-surface')!;
+  const details = footer.querySelector<HTMLElement>('.footer-details')!;
+  const title = footer.querySelector<HTMLElement>('.footer-title')!;
+  const copyright = footer.querySelector<HTMLElement>('.footer-copyright')!;
+  const credit = footer.querySelector<HTMLElement>('.footer-credit')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let progress = 0;
+  let target = 0;
+  let animation = 0;
+  let measurement = 0;
+  let compactWidth = 0;
+  let expandedWidth = 0;
+  const compactHeight = 80;
+  const padding = 20;
+  let expandedHeight = compactHeight;
+  let titleSize = { width: 0, height: 0 };
+  let copyrightSize = { width: 0, height: 0 };
+  let creditSize = { width: 0, height: 0 };
+  let detailWidth = 0;
+  let detailHeight = 0;
+  let followBottom = false;
+  let previousScrollY = scrollY;
+  const clamp = (value: number) => Math.min(1, Math.max(0, value));
+  const atBottom = () =>
+    scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+
+  function paint(value: number, keepBottom = false) {
+    progress = clamp(value);
+    const width = compactWidth + (expandedWidth - compactWidth) * progress;
+    const height = compactHeight + (expandedHeight - compactHeight) * progress;
+    footer.style.width = `${width}px`;
+    footer.style.height = `${height}px`;
+    footer.style.borderRadius = `${28 - progress * 6}px`;
+
+    const compactTitleTop =
+      (compactHeight - titleSize.height - copyrightSize.height - 4) / 2;
+    const compactCopyrightTop = compactTitleTop + titleSize.height + 4;
+    const titleTop = compactTitleTop + (16 - compactTitleTop) * progress;
+    const copyrightLeft =
+      ((width - copyrightSize.width) / 2) * (1 - progress) + padding * progress;
+    const copyrightTop =
+      compactCopyrightTop +
+      (expandedHeight - 18 - copyrightSize.height - compactCopyrightTop) *
+        progress;
+    const place = (node: HTMLElement, x: number, y: number) => {
+      node.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    };
+    // Move the same live title and copyright nodes between their two layouts.
+    // Fonts keep their natural size; only text layers translate or fade.
+    place(title, (width - titleSize.width) / 2, titleTop);
+    place(copyright, copyrightLeft, copyrightTop);
+
+    const creditLeft = width - padding - creditSize.width;
+    const columnGap = creditLeft - copyrightLeft - copyrightSize.width;
+    const creditReveal = reduced.matches
+      ? progress
+      : clamp((progress - 0.55) / 0.45) * clamp(columnGap / 16);
+    const creditTop = height - 18 - creditSize.height + 8 * (1 - creditReveal);
+    // Reveal details only as room opens between the title and bottom row.
+    // Hidden layers also stay inside the card so they add no scrollable overflow.
+    const titleBottom = titleTop + titleSize.height;
+    const middleSpace = Math.min(copyrightTop, creditTop) - titleBottom;
+    const detailReveal = reduced.matches
+      ? progress
+      : clamp((middleSpace - detailHeight) / 44);
+    place(
+      details,
+      (width - detailWidth) / 2,
+      Math.min(titleBottom + 20 * detailReveal, height - 18 - detailHeight),
+    );
+    details.style.opacity = String(detailReveal);
+    details.style.visibility = detailReveal > 0 ? 'visible' : 'hidden';
+    const sideInset = Math.max(0, (detailWidth - width + padding * 2) / 2);
+    details.style.clipPath = sideInset ? `inset(0 ${sideInset}px)` : 'none';
+    place(credit, creditLeft, creditTop);
+    credit.style.opacity = String(creditReveal);
+    credit.style.visibility = creditReveal > 0 ? 'visible' : 'hidden';
+    const expanded = progress >= 0.999;
+    details.inert = !expanded;
+    details.setAttribute('aria-hidden', String(!expanded));
+    credit.setAttribute('aria-hidden', String(!expanded));
+    footer.dataset.footerState =
+      progress === 0 ? 'compact' : expanded ? 'expanded' : 'expanding';
+    // Growth adds real document height, with the card always after the content.
+    if (keepBottom) {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'instant',
+      });
+      previousScrollY = scrollY;
+    }
+    refreshGlass(surface);
+  }
+
+  function measure() {
+    measurement = 0;
+    const width = document.documentElement.getBoundingClientRect().width;
+    compactWidth = Math.min(360, width - 64);
+    expandedWidth = Math.min(620, width - 40);
+    title.style.maxWidth = `${compactWidth - padding * 2}px`;
+    titleSize = { width: title.offsetWidth, height: title.offsetHeight };
+    copyrightSize = {
+      width: copyright.offsetWidth,
+      height: copyright.offsetHeight,
+    };
+    credit.style.width = 'max-content';
+    const naturalCreditWidth = credit.offsetWidth;
+    creditSize.width = Math.min(
+      naturalCreditWidth,
+      Math.max(60, expandedWidth - padding * 2 - copyrightSize.width - 16),
+    );
+    credit.style.width = `${creditSize.width}px`;
+    creditSize.height = credit.offsetHeight;
+    // Keep detail wrapping fixed while the surrounding material changes width.
+    detailWidth = expandedWidth - padding * 2;
+    details.style.width = `${detailWidth}px`;
+    detailHeight = details.offsetHeight;
+    expandedHeight =
+      16 +
+      titleSize.height +
+      20 +
+      detailHeight +
+      24 +
+      Math.max(copyrightSize.height, creditSize.height) +
+      18;
+    paint(progress);
+  }
+  function scheduleMeasure() {
+    if (!measurement) measurement = requestAnimationFrame(measure);
+  }
+
+  function animateTo(value: number, keepBottom = atBottom()) {
+    const next = clamp(value);
+    if (next === target && animation && !reduced.matches) return;
+    target = next;
+    followBottom = keepBottom;
+    cancelAnimationFrame(animation);
+    animation = 0;
+    if (reduced.matches || Math.abs(progress - target) < 0.001) {
+      paint(target, followBottom);
+      return;
+    }
+    const from = progress;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 360);
+      paint(from + (target - from) * (1 - (1 - t) ** 3), followBottom);
+      animation = t < 1 ? requestAnimationFrame(tick) : 0;
+    };
+    animation = requestAnimationFrame(tick);
+  }
+
+  // Scrollable code blocks, the ToC, forms and dialogs own their own gestures.
+  function ownsGesture(eventTarget: EventTarget | null) {
+    if (document.documentElement.hasAttribute('data-motion')) return true;
+    let node = eventTarget instanceof Element ? eventTarget : null;
+    if (node?.closest('input, textarea, select, [contenteditable], dialog'))
+      return true;
+    while (
+      node &&
+      node !== document.body &&
+      node !== document.documentElement
+    ) {
+      const style = getComputedStyle(node);
+      if (
+        /(auto|scroll)/.test(style.overflowY) &&
+        node.scrollHeight > node.clientHeight + 1
+      )
+        return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+  function scrollIntent(delta: number) {
+    if (delta > 0 && atBottom()) animateTo(target + Math.min(delta, 360) / 360);
+    else if (delta < 0 && target > 0) animateTo(0, false);
+  }
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        ownsGesture(event.target)
+      )
+        return;
+      const unit =
+        event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+      scrollIntent(event.deltaY * unit);
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'scroll',
+    () => {
+      const movedUp = scrollY < previousScrollY - 1;
+      previousScrollY = scrollY;
+      if (movedUp && !atBottom() && target > 0) animateTo(0, false);
+    },
+    { passive: true },
+  );
+
+  let touch: { x: number; y: number } | undefined;
+  window.addEventListener(
+    'touchstart',
+    (event) => {
+      const first = event.touches[0];
+      touch =
+        event.touches.length === 1 && !ownsGesture(event.target)
+          ? { x: first.clientX, y: first.clientY }
+          : undefined;
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'touchmove',
+    (event) => {
+      if (!touch || event.touches.length !== 1 || ownsGesture(event.target)) {
+        touch = undefined;
+        return;
+      }
+      const next = event.touches[0];
+      const delta = touch.y - next.clientY;
+      if (Math.abs(delta) > Math.abs(touch.x - next.clientX))
+        scrollIntent(delta * 2.5);
+      touch = { x: next.clientX, y: next.clientY };
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'touchend',
+    () => {
+      touch = undefined;
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'touchcancel',
+    () => {
+      touch = undefined;
+    },
+    { passive: true },
+  );
+
+  document.addEventListener('keydown', (event) => {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      ownsGesture(event.target)
+    )
+      return;
+    if (
+      target > 0 &&
+      ['Escape', 'PageUp', 'ArrowUp', 'Home'].includes(event.key)
+    ) {
+      animateTo(0, false);
+    } else if (atBottom() && ['End', 'PageDown'].includes(event.key)) {
+      event.preventDefault();
+      measure();
+      animateTo(1);
+    }
+  });
+  window.addEventListener('resize', scheduleMeasure, { passive: true });
+  document.addEventListener('blog:language-change', scheduleMeasure);
+  reduced.addEventListener('change', () => {
+    animateTo(target);
+  });
+  document.addEventListener('astro:after-swap', () => {
+    cancelAnimationFrame(animation);
+    cancelAnimationFrame(measurement);
+    animation = measurement = 0;
+    touch = undefined;
+    followBottom = false;
+    previousScrollY = scrollY;
+    progress = target = 0;
+    measure();
+  });
+  document.addEventListener('astro:page-load', scheduleMeasure);
+
+  footer.dataset.footerReady = '';
+  measure();
+</script>
