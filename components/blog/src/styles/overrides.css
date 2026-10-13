@@ -8,6 +8,7 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .tags a::before,
+  .about-links a::before,
   .icon-button,
   .search-submit,
   .selection-pill,
@@ -28,6 +29,7 @@
 }
 @media (forced-colors: active) {
   .tags a::before,
+  .about-links a::before,
   .icon-button,
   .search-submit,
   .selection-pill,

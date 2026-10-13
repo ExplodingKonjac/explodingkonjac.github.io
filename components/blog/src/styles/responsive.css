@@ -80,6 +80,36 @@
     font-size: 15px;
     margin-top: 18px;
   }
+  .about-card {
+    padding: 30px 24px;
+  }
+  .about-lead {
+    font-size: 15px;
+  }
+  .about-avatar {
+    width: 82px;
+    height: 82px;
+    font-size: 23px;
+  }
+  .about-profile {
+    gap: 18px;
+    margin-top: 32px;
+  }
+  .about-profile-copy h2 {
+    font-size: 27px;
+  }
+  .about-bio {
+    font-size: 15px;
+  }
+  .about-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+    margin-top: 32px;
+    padding-top: 24px;
+  }
+  .about-fact {
+    grid-template-columns: minmax(82px, 0.45fr) minmax(0, 1fr);
+  }
   .post-card {
     padding: 24px;
   }

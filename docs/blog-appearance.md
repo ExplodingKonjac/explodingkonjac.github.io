@@ -58,10 +58,15 @@ the fallback. Keep the bundled `backgrounds/aurora.svg` available as the fallbac
 
 ## Themes and materials
 
-The navbar's shared pill selects Blog, Tags, or Search. Separate round GitHub,
+The navbar's shared pill selects Blog, About, Tags, or Search. Separate round GitHub,
 theme, and language buttons sit beside it. Set `github` in `src/config/site.ts`
 to change the new-tab profile link. The RSS feed and its autodiscovery link remain
 available, though RSS is no longer a navbar item.
+
+The About profile is configured in `src/config/about.ts`. Set `avatarPath` to a
+file path relative to `public/`, such as `images/avatar.jpg`. The blog base path
+is added automatically. An empty path displays the configured initials; an image
+is cropped to fill the circular avatar at desktop and mobile sizes.
 
 Interface translations live in `src/config/i18n.ts`. Chinese browser locales use
 Simplified Chinese; English and unsupported locales use English. An explicit

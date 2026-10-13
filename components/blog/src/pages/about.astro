@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import GlassSurface from '../components/GlassSurface.astro';
+import { aboutProfile } from '../config/about';
+import { blogUrl } from '../config/site';
+---
+
+<Base
+  title="About"
+  description="Learn more about the person behind this blog."
+  titleKey="title.about"
+  descriptionKey="meta.about"
+>
+  <section class="about-card glass" aria-labelledby="about-title">
+    <GlassSurface />
+    <div class="about-heading">
+      <h1 id="about-title" data-i18n="about.title">
+        About
+      </h1>
+      <p class="about-lead" data-i18n="about.lead">
+        A little more about the person behind this blog.
+      </p>
+    </div>
+
+    <div class="about-profile">
+      <div class="about-avatar" aria-hidden="true">
+        {aboutProfile.avatarPath ? (
+          <img
+            src={blogUrl(aboutProfile.avatarPath)}
+            alt=""
+            width="108"
+            height="108"
+          />
+        ) : (
+          aboutProfile.initials
+        )}
+      </div>
+      <div class="about-profile-copy">
+        <h2 data-i18n={aboutProfile.nameKey}>Your Name</h2>
+        <p class="about-role" data-i18n={aboutProfile.roleKey}>
+          Your role
+        </p>
+        <p class="about-bio" data-i18n={aboutProfile.bioKey}>
+          A short personal description goes here.
+        </p>
+      </div>
+    </div>
+
+    <div class="about-details">
+      <section class="about-section" aria-labelledby="about-information-title">
+        <h2 id="about-information-title" data-i18n="about.information">
+          Personal information
+        </h2>
+        <dl class="about-facts">
+          {aboutProfile.facts.map((fact) => (
+            <div class="about-fact">
+              <dt data-i18n={fact.labelKey}>Label</dt>
+              <dd data-i18n={fact.valueKey}>Placeholder</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section class="about-section" aria-labelledby="about-links-title">
+        <h2 id="about-links-title" data-i18n="about.links">
+          Links
+        </h2>
+        <ul class="about-links">
+          {aboutProfile.links.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                data-i18n={link.labelKey}
+                target={link.external ? '_blank' : undefined}
+                rel={link.external ? 'noopener noreferrer' : undefined}
+              >
+                Link
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  </section>
+</Base>

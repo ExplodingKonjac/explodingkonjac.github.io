@@ -5,13 +5,18 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://uapis.cn/**', (route) => route.abort());
 });
 
-test('navbar has Blog, Tags and Search, with a separate new-tab GitHub button', async ({
+test('navbar has Blog, About, Tags and Search, with a separate new-tab GitHub button', async ({
   page,
   context,
 }) => {
   await page.goto('/blog/');
   const group = page.locator('[data-pill-group]');
-  await expect(group.locator('a')).toHaveText(['Blog', 'Tags', 'Search']);
+  await expect(group.locator('a')).toHaveText([
+    'Blog',
+    'About',
+    'Tags',
+    'Search',
+  ]);
   await expect(
     group.locator('.github-link, .language-toggle, .theme-toggle'),
   ).toHaveCount(0);
