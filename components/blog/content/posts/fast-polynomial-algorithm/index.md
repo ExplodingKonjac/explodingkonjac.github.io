@@ -2,7 +2,7 @@
 title: 夺取多项式全家桶最优解手把手教程
 description: 从 SIMD、Montgomery 乘法和 NTT 优化出发，逐步实现高性能的 C++20 多项式算法库，涵盖求逆、对数、指数、插值与复合逆。
 pubDate: 2026-02-02
-tags: [algorithms, polynomials, SIMD, Cpp, performance]
+tags: [algorithms, polynomials, simd, cpp, performance]
 draft: false
 ---
 

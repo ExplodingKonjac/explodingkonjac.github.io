@@ -2,7 +2,7 @@
 title: 任意类型多项式乘法
 description: 借助分圆多项式与扩域思想介绍 Cantor 算法，通过规避单位根与除法，在一般代数结构上实现多项式乘法。
 pubDate: 2023-12-15
-tags: [algorithms, polynomials, abstract-algebra, FFT]
+tags: [algorithms, polynomials, abstract-algebra, fft]
 draft: false
 ---
 
