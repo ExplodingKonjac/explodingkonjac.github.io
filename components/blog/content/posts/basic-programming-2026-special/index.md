@@ -375,7 +375,7 @@ ExplodingKonjac 准备让 GPT 6 Astra 引爆数学核弹，但是 ExplodingKonja
 
 **【Hint】**
 
-C'mon [Astra](https://godbolt.org), you can [do](/z/d8dPaYe1Y) it!
+C'mon [Astra](https://godbolt.org), you can <a href="/z/d8dPaYe1Y" data-verify-ignore>do</a> it!
 :::
 
 好了，现在题目演都不演了。解谜吧。

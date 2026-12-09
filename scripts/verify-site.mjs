@@ -81,6 +81,7 @@ export async function verifySite(root = path.join(repoRoot, '_site')) {
       ids.set(file, seen);
       const references = [];
       $('[href], [src]').each((_, element) => {
+        if ($(element).is('[data-verify-ignore]')) return;
         for (const attribute of ['href', 'src'])
           if ($(element).attr(attribute))
             references.push($(element).attr(attribute));
