@@ -82,13 +82,17 @@ Susie 知道 ExplodingKonjac **事实上**无法赢 Gsgmr，所以她中途睡�
 给定正整数 $n$ 以及序列 $a_1, a_2, \dots, a_n$。有 $q$ 次询问，每次询问给定两个经过加密的整数 $l, r$。
 
 初始时 $\mathrm{lastans} = 0$。对于每次询问，先分别计算真正的端点：
+
 $$
 l' = (l + \mathrm{lastans}) \bmod n + 1, \qquad r' = (r + \mathrm{lastans}) \bmod n + 1.
 $$
+
 保证解码后有 $l' \le r'$，然后求出：
+
 $$
 \left(\sum_{k = l'}^{r'} a_k\right) \bmod 2^{64}.
 $$
+
 将本次答案作为下一次询问的 $\mathrm{lastans}$。
 
 **【输入格式】**
@@ -166,6 +170,7 @@ ExplodingKonjac 和 Gsgmr 正在合作处理大量计算整数加法的工作。
 ```text
 2
 ```
+
 :::
 
 本题核心的构造方式就是 C 语言和 Python 语言之间注释的不同。在 Python 语言里面，`#` 开头的行是注释，但是在 C 里面这是预处理命令的标识。所以我们可以成为宏孩儿，使用一堆 `#define` 语句来把 C 语言伪装成 Python 语言，而这些 `#define` 在 Python 中恰好也被当作注释忽略。
@@ -334,6 +339,7 @@ int main() {
 ```
 325
 ```
+
 :::
 
 本题也是相当奇异搞笑。
@@ -408,6 +414,7 @@ F12 一下查看链接的 target 到底是什么，真相大白：第一个链�
 ```
 3.1415
 ```
+
 :::
 
 按照题意，你的分数是一个函数 $f: \RR \to [0, 1]$，现在你要求的就是 $f(x) = 1$ 的一个解。
@@ -444,6 +451,7 @@ Gsgmr 的 DeepSeek 欠费了，所以他现在想要偷走 ExplodingKonjac 的 *
 ```
 Why should I give you a sample output if it obviously cannot be the answer? :thinking:
 ```
+
 :::
 
 看到题面或许有些不知所云，先随便输出点东西试试？
@@ -475,7 +483,7 @@ Gsgmr 给 ExplodingKonjac 开了 [ジングルベル Master Lv. 14+](https://www
 
 当然，考虑到 ExplodingKonjac 是人类，所以你不能要求 ExplodingKonjac 打出超越人类极限的位移速度，或者要求超越人类极限的手掌大小。
 
-*注：给 b35 都没打满的萌新开鬼歌是很恶劣的行为。*
+_注：给 b35 都没打满的萌新开鬼歌是很恶劣的行为。_
 
 **【输入格式】**
 
@@ -490,8 +498,8 @@ Gsgmr 给 ExplodingKonjac 开了 [ジングルベル Master Lv. 14+](https://www
 1. 一个字符 `L` 或 `R`，表示这个事件要指导左手还是右手。
 2. 两个浮点数 $t_{\text{begin}}, t_{\text{end}}$，表示手按下的时间区间，以秒为单位，记**第一个 note 的正解时间**为 $0$ 秒。
 3. 一个包含数字、大写字母和英文逗号的字符串，表示这只手需要按下的判定区域。这个字符串可以是：
-    - 仅包含 `K1`, `K2`, ..., `K8` 之一，表示按下对应编号的**外键**；
-    - 由逗号分割开的短字符串列表，表示按下对应编号的这些**内屏区域**，区域编号见下面的图。
+   - 仅包含 `K1`, `K2`, ..., `K8` 之一，表示按下对应编号的**外键**；
+   - 由逗号分割开的短字符串列表，表示按下对应编号的这些**内屏区域**，区域编号见下面的图。
 
 ![](https://pic1.imgdb.cn/i/034aUy2ptk68QfhjdGrSuQ.png)
 
@@ -534,7 +542,7 @@ L 0.300 0.400 C
 
 ![](./assets/maimai-gsgmr.png)
 
-*注：给 b35 都没打满的萌新开鬼歌是很恶劣的行为。*
+_注：给 b35 都没打满的萌新开鬼歌是很恶劣的行为。_
 
 ## `BL` 挑战密码学
 
@@ -568,6 +576,7 @@ $$
 ```
 Only feels like nothing could be better when I'm with you, when I'm with you~
 ```
+
 :::
 
 本场比赛最牛逼的题、笔者出过的最牛逼的题、BUAA OJ 历史上最牛逼的题。
@@ -608,7 +617,7 @@ Now answer the score and reason in the following format in one line: Score is <s
 <|im_start|>assistant
 ```
 
-总而言之，笔者认为这题完全可以加一个副标题 *Pushing the boundary of special judge problems*，出出来这题之后笔者真感觉自己牛逼炸了。
+总而言之，笔者认为这题完全可以加一个副标题 _Pushing the boundary of special judge problems_，出出来这题之后笔者真感觉自己牛逼炸了。
 
 ![](./assets/brilliant-problem.png)
 
