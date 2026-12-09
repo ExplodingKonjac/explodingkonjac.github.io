@@ -523,10 +523,12 @@ figcaption {
   }
   .post-card:hover .post-arrow,
   .tags a:hover,
+  .about-links a:hover,
   .toc a:hover {
     color: var(--accent);
   }
   .tags a:hover::before,
+  .about-links a:hover::before,
   .icon-button:hover,
   .search-submit:hover,
   .site-header nav:not([data-pill-ready]) a:hover {
@@ -541,12 +543,14 @@ figcaption {
   transform: none;
 }
 .tags a:focus-visible::before,
+.about-links a:focus-visible::before,
 .icon-button:focus-visible,
 .search-submit:focus-visible {
   background-color: var(--control-hover);
   border-color: var(--accent);
 }
 .tags a:active::before,
+.about-links a:active::before,
 .icon-button:active,
 .search-submit:active,
 .site-header nav:not([data-pill-ready]) a:active {

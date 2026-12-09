@@ -49,7 +49,7 @@ for (const width of [390, 1440]) {
       }),
     );
     expect(linkMaterials).toEqual(
-      Array(3).fill(['rgba(0, 0, 0, 0)', 'none', 'none']),
+      Array(4).fill(['rgba(0, 0, 0, 0)', 'none', 'none']),
     );
     await search.hover();
     expect(Math.abs((await pill.boundingBox()).x - middle.x)).toBeLessThan(1);
@@ -80,11 +80,15 @@ test('navbar pill follows keyboard focus and persists through navigation and his
   await page.goto('/blog/');
   const pill = page.locator('.selection-pill');
   const blog = page.locator('[data-nav="blog"]');
+  const about = page.locator('[data-nav="about"]');
   const tags = page.locator('[data-nav="tags"]');
   await page.evaluate(() => {
     window.initialPill = document.querySelector('.selection-pill');
   });
   await blog.focus();
+  await page.keyboard.press('Tab');
+  await expect(about).toBeFocused();
+  await aligned(pill, about);
   await page.keyboard.press('Tab');
   await expect(tags).toBeFocused();
   await aligned(pill, tags);

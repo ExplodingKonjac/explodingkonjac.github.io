@@ -3,6 +3,7 @@ import { blogUrl, site, absoluteUrl } from '../config/site.ts';
 import { ClientRouter } from 'astro:transitions';
 import Background from '../components/Background.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import Locale from '../components/Locale.astro';
 import { languageStorageKey } from '../config/i18n';
 import { themeStorageKey } from '../config/appearance';
@@ -138,6 +139,7 @@ const uiParams = JSON.stringify({ site: site.name, tag });
         </main>
       </div>
     </div>
+    <SiteFooter />
     <Locale />
     <script>
       import { prepareGlass } from '../lib/glass';

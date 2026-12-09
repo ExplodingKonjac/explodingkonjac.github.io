@@ -43,7 +43,7 @@ pnpm test:browser          # Production snapshot navigation and app behavior
 
 Edit `components/blog/src/config/site.ts` for the blog's origin, base path, name, and description. Its `blogUrl()` and `absoluteUrl()` helpers keep navigation, feeds, and canonical URLs consistent. Blog appearance remains in `components/blog/src/config/appearance.ts`.
 
-The blog's `github` setting controls its external profile button. Search is available at `/blog/search/` and indexes titles, summaries, and post contents during the build. Fixed interface text is translated in `components/blog/src/config/i18n.ts`; the language button switches between English and Simplified Chinese without translating posts or tags.
+The blog's `github` setting controls its external profile button. The About profile is available at `/blog/about/`; its replaceable placeholder data lives in `components/blog/src/config/about.ts`. Search is available at `/blog/search/` and indexes titles, summaries, and post contents during the build. Fixed interface text is translated in `components/blog/src/config/i18n.ts`; the language button switches between English and Simplified Chinese without translating posts or tags.
 
 The homepage owns its identity and project links in `components/home/site.mjs`; its introduction lives in `components/home/index.html`. Deployment entries live in `scripts/components.mjs`. Changing blog metadata does not change the homepage or other apps.
 

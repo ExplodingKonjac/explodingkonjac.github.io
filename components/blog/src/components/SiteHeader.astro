@@ -3,6 +3,7 @@ import { blogUrl, site } from '../config/site.ts';
 import GlassSurface from './GlassSurface.astro';
 const tagsActive = Astro.url.pathname.startsWith(blogUrl('tags'));
 const searchActive = Astro.url.pathname.startsWith(blogUrl('search'));
+const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
 ---
 
 <div class="header-slot">
@@ -28,10 +29,21 @@ const searchActive = Astro.url.pathname.startsWith(blogUrl('search'));
             href={blogUrl()}
             data-nav="blog"
             data-pill-item
-            aria-current={!tagsActive && !searchActive ? 'page' : undefined}
+            aria-current={
+              !aboutActive && !tagsActive && !searchActive ? 'page' : undefined
+            }
             data-i18n="nav.blog"
           >
             Blog
+          </a>
+          <a
+            href={blogUrl('about')}
+            data-nav="about"
+            data-pill-item
+            aria-current={aboutActive ? 'page' : undefined}
+            data-i18n="nav.about"
+          >
+            About
           </a>
           <a
             href={blogUrl('tags')}
@@ -375,11 +387,13 @@ const searchActive = Astro.url.pathname.startsWith(blogUrl('search'));
     requestAnimationFrame(() => {
       document.documentElement.dataset.themeReady = '';
     });
-    const section = location.pathname.startsWith(blogUrl('tags'))
-      ? 'tags'
-      : location.pathname.startsWith(blogUrl('search'))
-        ? 'search'
-        : 'blog';
+    const section = location.pathname.startsWith(blogUrl('about'))
+      ? 'about'
+      : location.pathname.startsWith(blogUrl('tags'))
+        ? 'tags'
+        : location.pathname.startsWith(blogUrl('search'))
+          ? 'search'
+          : 'blog';
     document.querySelectorAll<HTMLElement>('[data-nav]').forEach((link) => {
       if (link.dataset.nav === section)
         link.setAttribute('aria-current', 'page');
