@@ -16,7 +16,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'pnpm dev --port 4188',
+    command: 'pnpm dev:static --port 4188',
     url: 'http://127.0.0.1:4188/',
     reuseExistingServer: false,
   },

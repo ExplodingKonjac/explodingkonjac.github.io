@@ -32,13 +32,24 @@ const headingLinks: Plugin<[], Root> = () => (tree) => {
   });
 };
 
+// The root dev proxy multiplexes every component on one port, so each
+// WebSocket server needs a distinct path under its own base and a client port
+// that points back at the proxy.
+const publicPort = Number(process.env.DEV_PUBLIC_PORT) || undefined;
+
 export default defineConfig({
   site: site.origin,
   base: site.base,
   output: 'static',
   trailingSlash: 'always',
   build: { format: 'directory' },
-  vite: { server: { strictPort: true, hmr: false, ws: false, watch: null } },
+  devToolbar: { enabled: false },
+  vite: {
+    server: {
+      strictPort: true,
+      ws: { path: '/__hmr/blog', clientPort: publicPort },
+    },
+  },
   integrations: [sitemap()],
   markdown: {
     processor: unified({

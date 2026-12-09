@@ -39,9 +39,11 @@ The preview server uses directory indexes, trailing-slash redirects and actual 4
 
 ## Local development
 
-The root `pnpm dev` command builds all components, assembles `_site/`, and starts the static preview server on port 4173. Component `dev` scripts delegate to the root command. There is one HTTP listener and no development-origin rewriting, component-server orchestration, file watching, or hot reload. Framework configurations explicitly set `hmr: false`, `ws: false`, and `watch: null`.
+The root `pnpm dev` command orchestrates component dev servers and proxies them through one port. Astro and Vite keep their own watchers and HMR transports; the proxy routes by hostname because Astro serves its module URLs from the root even when its pages live under `/blog/`. The homepage owns `127.0.0.1`, the blog owns `blog.localhost`, and the app owns `app.localhost`; cross-component links redirect to the owning host. Each component gets a unique WebSocket path under its own base (`/__hmr/home`, `/__hmr/blog`, `/__hmr/app`) and reports `DEV_PUBLIC_PORT` so its HMR client connects back through the proxy. Backend ports are allocated dynamically and never appear in browser URLs.
 
-After source edits, manually rebuild and refresh the browser. The snapshot uses the same routes and draft filtering as publication. Browser tests exercise the root development command and verify cross-component navigation stays on one origin without hot-reload clients or WebSocket connections.
+`pnpm dev:static` builds all components, assembles `_site/`, and starts the static preview server. The preview server uses directory indexes, trailing-slash redirects and actual 404 responses. It never substitutes an app entry for an unknown route. Use this command to verify the production snapshot, including sitemap generation, assembled 404 pages and draft filtering.
+
+Development includes draft posts with a visible badge. Browser tests exercise the static snapshot on one origin and cover cross-component navigation and app behavior.
 
 ## Markdown before MDX
 

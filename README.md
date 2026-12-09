@@ -14,11 +14,13 @@ Use Node.js 24 (the exact version is in `.node-version`) and pnpm 12.9.1 (pinned
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev                             # Build everything and serve at http://127.0.0.1:4173
-pnpm dev --port 5180                  # Choose a different single port
+pnpm dev                             # Dev servers with hot reload on http://127.0.0.1:4173
+pnpm dev --port 5180                  # Choose a different port
 ```
 
-`pnpm dev` builds and assembles a static snapshot, then serves every component through one port. Hot reload, WebSocket transport, and file watching are explicitly disabled in the framework configurations. Component `dev` scripts delegate to this same root command. After editing source, run `pnpm build` in another terminal and refresh the browser, or stop and restart `pnpm dev`. Drafts are excluded from the snapshot just as they are from publication.
+`pnpm dev` starts each component's native Astro/Vite dev server and multiplexes them through one port: the homepage at `http://127.0.0.1:4173/`, the blog at `http://blog.localhost:4173/blog/`, and the app at `http://app.localhost:4173/app/maimai-renderer/`. Links between components redirect to the owning host automatically. Edits hot-reload in the browser; Markdown, content collections, styles and templates refresh without restarting the command. Drafts are visible in development with a badge, but stay out of production indexes, feeds and sitemaps.
+
+`pnpm dev:static` builds and assembles the production snapshot, then serves it on one origin. Use it to check routing, drafts and generated artifacts exactly as they ship.
 
 ```sh
 pnpm check                 # Formatting, package checks, unit tests
@@ -26,7 +28,7 @@ pnpm build                 # All builds → _site/
 pnpm verify                # Output links, anchors, assets and publishing artifacts
 pnpm preview               # http://127.0.0.1:4173, ordinary static routing
 pnpm exec playwright install chromium
-pnpm test:browser          # Single-port navigation, app behavior and no hot reload
+pnpm test:browser          # Production snapshot navigation and app behavior
 ```
 
 `pnpm format` formats maintained source. The existing app's HTML is excluded to preserve its byte-for-byte migration.

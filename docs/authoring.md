@@ -16,7 +16,7 @@ slug: a-useful-explanation # Optional, overrides the directory-derived URL
 
 Use lowercase directory names and slugs with hyphens; explicit nested slugs use `category/post-name`. Tags allow letters (including Unicode), numbers, spaces, underscores and hyphens. Tags are case-sensitive; keep spelling consistent.
 
-Run `pnpm dev` to build and serve the complete static site. After edits, run `pnpm build` and refresh the browser; there is no automatic reload. Drafts are excluded from this snapshot's routes, indexes, tags, RSS and sitemap. Remove `draft-example` when no longer useful. Future dates do not schedule publication.
+Run `pnpm dev` and open `http://blog.localhost:4173/blog/`. Saving a post hot-reloads the page, including Markdown, directives, math and TikZ figures. Drafts render in development with a badge but are excluded from the production snapshot's routes, indexes, tags, RSS and sitemap; use `pnpm dev:static` to verify that snapshot. Remove `draft-example` when no longer useful. Future dates do not schedule publication.
 
 ## Math and environments
 

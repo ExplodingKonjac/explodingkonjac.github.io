@@ -11,14 +11,15 @@ function escape(text) {
   );
 }
 
+const publicPort = Number(process.env.DEV_PUBLIC_PORT) || undefined;
+
 export default defineConfig({
   base: '/',
   appType: 'mpa',
   server: {
     strictPort: true,
-    hmr: false,
-    ws: false,
-    watch: null,
+    // Unique WebSocket path so the root dev proxy can route HMR by prefix.
+    ws: { path: '/__hmr/home', clientPort: publicPort },
   },
   plugins: [
     {
