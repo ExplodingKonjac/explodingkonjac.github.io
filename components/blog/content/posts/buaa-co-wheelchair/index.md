@@ -1274,3 +1274,419 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 :::
 
 恭喜你通关 P3。
+
+## P4
+
+P4 和 P3 没有什么本质区别，基本上只需要将 Logisim 直接翻译成 Verilog 即可。
+
+在实现 Verilog 的时候有一些小技巧：
+
+- 比起直接用 `assign` 处理组合逻辑，使用 `always @(*)` 块通常可以完美替代，并且更加方便；
+- Verilog 具有强大的综合能力，你可以放心使用循环、分支、阻塞赋值等特性；
+- 使用宏可以很方便地简化代码，增强可读性。
+
+### IFU
+
+在 Verilog 中，你不需要考虑复杂的寄存器连线了，基本上直接把 `reg` 变量当作 C 语言中的变量用即可。同时，ROM 元件也只需要一个简单的 `reg` 数组即可。
+
+```verilog
+module IFU(
+    input clk,
+    input reset,
+    input we,
+    input [31:0] wd,
+    output reg [31:0] pc,
+    output [31:0] instr
+    );
+
+    reg [31:0] mem[0:4095];
+
+    assign instr = mem[pc[13:2]];
+
+	initial $readmemh("code.txt", mem);
+
+    always @(posedge clk) begin
+        if (reset) begin
+            pc <= 32'h00003000;
+        end else if (we) begin
+            pc <= wd;
+        end else begin
+            pc <= pc + 4;
+        end
+    end
+endmodule
+```
+
+### DM
+
+同样，使用 `reg` 数组实现 RAM。
+
+```verilog
+module DM(
+    input clk,
+    input reset,
+	input [31:0] pc,
+    input we,
+    input [31:0] addr,
+    input [31:0] wd,
+    output [31:0] data
+    );
+
+    reg [31:0] mem[0:3071];
+    integer i;
+
+    assign data = mem[addr[13:2]];
+
+    always @(posedge clk) begin
+        if (reset) begin
+            for (i = 0; i < 3072; i = i + 1) mem[i] <= 0;
+        end else if (we) begin
+            mem[addr[13:2]] <= wd;
+            $display("@%h: *%h <= %h", pc, addr, wd);
+        end
+    end
+endmodule
+```
+
+### GRF
+
+很搞笑的一点是，做到现在你会发现，IFU、DM、GRF 并没有什么很大的区别。
+
+```verilog
+module GRF(
+    input clk,
+    input reset,
+	input [31:0] pc,
+    input we,
+    input [4:0] rs,
+    input [4:0] rt,
+    input [4:0] rd,
+    input [31:0] wd,
+    output [31:0] rs_data,
+    output [31:0] rt_data
+    );
+
+    reg [31:0] regs[0:31];
+    integer i;
+
+    assign rs_data = regs[rs];
+    assign rt_data = regs[rt];
+
+    always @(posedge clk) begin
+        if (reset) begin
+            for (i = 0; i < 32; i = i + 1) regs[i] <= 0;
+        end else if (we && rd != 0) begin
+            regs[rd] <= wd;
+            $display("@%h: $%d <= %h", pc, rd, wd);
+        end
+    end
+endmodule
+```
+
+### ALU
+
+在定义 ALU 之前，我们需要使用一套编码来定义 ALU 的操作码，我们可以使用宏来获得更好的语义友好度。新建一个文件 `defines.vh` 用来存放宏定义：
+
+```verilog
+`define ALU_ADD 4'd0
+`define ALU_SUB 4'd1
+`define ALU_AND 4'd2
+`define ALU_OR  4'd3
+`define ALU_XOR 4'd4
+```
+
+然后在其他源文件中，使用 `` `include "defines.vh" `` 来引入这些内容。
+
+```verilog
+`include "defines.vh"
+
+module ALU(
+    input [3:0] op,
+    input [31:0] a,
+    input [31:0] b,
+    output reg [31:0] res
+    );
+
+    always @(*) begin
+        case (op)
+            `ALU_ADD: res = a + b;
+            `ALU_SUB: res = a - b;
+            `ALU_AND: res = a & b;
+            `ALU_OR: res = a | b;
+            `ALU_XOR: res = a ^ b;
+            default: res = 0;
+        endcase
+    end
+endmodule
+```
+
+这里要留一个默认值的原因是，若不留默认值，Verilog 会要求 `res` 保持原值，这回综合出锁存器。而我们希望能综合到一个纯粹的组合逻辑。
+
+### CTRL
+
+诶？DEC 模块呢？
+
+是这样的先生，因为在 Verilog 里面拆线实在是太若只了，所以我们不需要一个额外的模块，直接内嵌到 CTRL 就行了。
+
+```verilog
+`include "defines.vh"
+
+module CTRL(
+    input [31:0] pc,
+    input [31:0] instr,
+    input [31:0] rs_data,
+    input [31:0] rt_data,
+    input [31:0] mem_data,
+	input [31:0] alu_data,
+	output reg [3:0] alu_op,
+	output reg [31:0] alu_a,
+	output reg [31:0] alu_b,
+    output reg [4:0] reg_addr,
+    output reg reg_we,
+    output reg [31:0] reg_wd,
+    output reg [31:0] mem_addr,
+    output reg mem_we,
+    output reg [31:0] mem_wd,
+    output reg pc_we,
+    output reg [31:0] pc_wd
+    );
+
+    wire [5:0] opcode = instr[31:26];
+    wire [4:0] rs = instr[25:21];
+    wire [4:0] rt = instr[20:16];
+    wire [4:0] rd = instr[15:11];
+    wire [4:0] shamt = instr[10:6];
+    wire [5:0] funct = instr[5:0];
+    wire [15:0] imm = instr[15:0];
+    wire [25:0] jmm = instr[25:0];
+
+    wire [31:0] imm_zero_ext = {{16{1'b0}}, imm};
+    wire [31:0] imm_sign_ext = {{16{imm[15]}}, imm};
+    wire [31:0] pc4 = pc + 4;
+
+    always @(*) begin
+        alu_op = 0;
+        alu_a = 0;
+        alu_b = 0;
+        reg_addr = 0;
+        reg_we = 0;
+        reg_wd = 0;
+        mem_addr = 0;
+        mem_we = 0;
+        mem_wd = 0;
+        pc_we = 0;
+        pc_wd = 0;
+
+        case (opcode)
+            6'b000000: case (funct) // special
+                6'b100000: begin // add
+                    alu_op = `ALU_ADD;
+                    alu_a = rs_data;
+                    alu_b = rt_data;
+                    reg_addr = rd;
+                    reg_we = 1;
+                    reg_wd = alu_data;
+                end
+                6'b100010: begin // sub
+                    alu_op = `ALU_SUB;
+                    alu_a = rs_data;
+                    alu_b = rt_data;
+                    reg_addr = rd;
+                    reg_we = 1;
+                    reg_wd = alu_data;
+                end
+                6'b001000: begin // jr
+                    pc_we = 1;
+                    pc_wd = rs_data;
+                end
+            endcase
+            6'b001101: begin // ori
+                alu_op = `ALU_OR;
+                alu_a = rs_data;
+                alu_b = imm_zero_ext;
+                reg_addr = rt;
+                reg_we = 1;
+                reg_wd = alu_data;
+            end
+            6'b100011: begin // lw
+                mem_addr = rs_data + imm_sign_ext;
+                reg_addr = rt;
+                reg_we = 1;
+                reg_wd = mem_data;
+            end
+            6'b101011: begin // sw
+                mem_addr = rs_data + imm_sign_ext;
+                mem_we = 1;
+                mem_wd = rt_data;
+            end
+            6'b001111: begin // lui
+                reg_addr = rt;
+                reg_we = 1;
+                reg_wd = {imm, {16{1'b0}}};
+            end
+            6'b000100: begin // beq
+                pc_we = (rs_data == rt_data);
+                pc_wd = pc4 + (imm_sign_ext << 2);
+            end
+            6'b000011: begin // jal
+                reg_addr = 31;
+                reg_we = 1;
+                reg_wd = pc4;
+                pc_we = 1;
+                pc_wd = {pc4[31:28], jmm, 2'b00};
+            end
+        endcase
+    end
+endmodule
+```
+
+### 顶层连接
+
+最后，让我们把它们连接起来！
+
+```verilog
+module mips(
+    input clk,
+    input reset
+    );
+
+    wire [31:0] pc, instr;
+    wire [31:0] rs_data, rt_data, mem_data, alu_data;
+    wire [3:0] alu_op;
+    wire [31:0] alu_a, alu_b;
+    wire [4:0] reg_addr;
+    wire reg_we;
+    wire [31:0] reg_wd;
+    wire [31:0] mem_addr;
+    wire mem_we;
+    wire [31:0] mem_wd;
+    wire pc_we;
+    wire [31:0] pc_wd;
+
+    IFU ifu(
+        .clk(clk),
+        .reset(reset),
+        .we(pc_we),
+        .wd(pc_wd),
+        .pc(pc),
+        .instr(instr)
+    );
+
+    DM dm(
+        .clk(clk),
+        .reset(reset),
+        .pc(pc),
+        .we(mem_we),
+        .addr(mem_addr),
+        .wd(mem_wd),
+        .data(mem_data)
+    );
+
+    GRF grf(
+        .clk(clk),
+        .reset(reset),
+        .pc(pc),
+        .we(reg_we),
+        .rs(instr[25:21]),
+        .rt(instr[20:16]),
+        .rd(reg_addr),
+        .wd(reg_wd),
+        .rs_data(rs_data),
+        .rt_data(rt_data)
+    );
+
+    ALU alu(
+        .op(alu_op),
+        .a(alu_a),
+        .b(alu_b),
+        .res(alu_data)
+    );
+
+    CTRL ctrl(
+        .pc(pc),
+        .instr(instr),
+        .rs_data(rs_data),
+        .rt_data(rt_data),
+        .mem_data(mem_data),
+        .alu_data(alu_data),
+        .alu_op(alu_op),
+        .alu_a(alu_a),
+        .alu_b(alu_b),
+        .reg_addr(reg_addr),
+        .reg_we(reg_we),
+        .reg_wd(reg_wd),
+        .mem_addr(mem_addr),
+        .mem_we(mem_we),
+        .mem_wd(mem_wd),
+        .pc_we(pc_we),
+        .pc_wd(pc_wd)
+    );
+endmodule
+```
+
+恭喜你通关 P4……？
+
+### 加指令练习
+
+我们简单讲一下 P4 的加指令。
+
+> `bibsrt` 指令（R 型）
+> 
+> 将 `GRF[rt]` 按照 $4$ 位切成 $8$ 段，形成一个长度为 $8$ 的序列。若 `rs` 中包含奇数个 $1$，将序列小到大排序；否则，将序列从大到小排序。然后将排序后的序列重新拼接成字，写入 `GRF[rd]`。
+
+这是一个算术运算类型的指令，我们只需要在 ALU 中增加一个运算即可。假设 `alu_a` 传 `rs`（注意不是 `GRF[rs]`），`alu_b` 传 `GRF[rt]`，我们只需要做一个选择排序即可：
+
+```verilog
+`include "defines.vh"
+
+module ALU(
+    input [3:0] op,
+    input [31:0] a,
+    input [31:0] b,
+    output reg [31:0] res
+    );
+
+    integer i, j, tmp;
+    integer arr[0:7];
+
+    always @(*) begin
+        case (op)
+            `ALU_ADD: res = a + b;
+            `ALU_SUB: res = a - b;
+            `ALU_AND: res = a & b;
+            `ALU_OR: res = a | b;
+            `ALU_XOR: res = a ^ b;
+            `ALU_BIBSRT: begin // 增加的部分
+                for (i = 0; i < 8; i = i + 1) arr[i] = b[4 * i +: 4];
+                if ((^a) == 1) begin
+                    // increasing
+                    for (i = 0; i < 8; i = i + 1) begin
+                        for (j = i + 1; j < 8; j = j + 1) begin
+                            if (arr[i] > arr[j]) begin
+                                tmp = arr[i];
+                                arr[i] = arr[j];
+                                arr[j] = tmp;
+                            end
+                        end
+                    end
+                end else begin
+                    // decreasing
+                    for (i = 0; i < 8; i = i + 1) begin
+                        for (j = i + 1; j < 8; j = j + 1) begin
+                            if (arr[i] < arr[j]) begin
+                                tmp = arr[i];
+                                arr[i] = arr[j];
+                                arr[j] = tmp;
+                            end
+                        end
+                    end
+                end
+                for (i = 0; i < 8; i = i + 1) res[4 * i +: 4] = arr[i];
+            end
+            default: res = 0;
+        endcase
+    end
+endmodule
+```
+
+这里就体现出 Verilog 的方便性了：你只需要某种程度上当作 C 写，最终综合成组合逻辑的事情交给综合器解决。
