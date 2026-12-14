@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import { unified, rehypeHeadingIds } from '@astrojs/markdown-remark';
 import sitemap from '@astrojs/sitemap';
@@ -9,6 +10,7 @@ import { visit } from 'unist-util-visit';
 import type { Root } from 'hast';
 import type { Plugin } from 'unified';
 import { site } from './src/config/site.ts';
+import include from './src/plugins/include.ts';
 import environments from './src/plugins/environments.ts';
 import references from './src/plugins/references.ts';
 import codeBlocks from './src/plugins/code-blocks.ts';
@@ -62,6 +64,7 @@ export default defineConfig({
         remarkCjkFriendly,
         remarkDirective,
         remarkMath,
+        [include, fileURLToPath(new URL('./content/', import.meta.url))],
         references,
         environments,
         tikz,

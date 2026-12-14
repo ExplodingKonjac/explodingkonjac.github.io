@@ -18,6 +18,18 @@ Use lowercase directory names and slugs with hyphens; explicit nested slugs use 
 
 Run `pnpm dev` and open `http://blog.localhost:4173/blog/`. Saving a post hot-reloads the page, including Markdown, directives, math and TikZ figures. Drafts render in development with a badge but are excluded from the production snapshot's routes, indexes, tags, RSS and sitemap; use `pnpm dev:static` to verify that snapshot. Remove `draft-example` when no longer useful. Future dates do not schedule publication.
 
+## Including files
+
+Put an include on its own line, with no closing fence.
+
+```markdown
+:::include[sections/_proof.md]
+```
+
+The blog reads the file as UTF-8 and parses its contents as if you pasted them into the post. Use a leading `_` on Markdown fragments so the blog skips them when collecting posts. Leave out frontmatter in fragments.
+
+Each include path is relative to the file containing the directive and must stay within `components/blog/content/`. Includes can nest. Links and images resolve relative to the main post. Fenced code examples stay literal.
+
 ## Math and environments
 
 Use `$x \in \RR$` inline and separate `$$` blocks for display math. Shared macros are in `src/plugins/math-macros.ts`: `\RR`, `\NN`, `\ZZ`, and `\QQ` are provided. Math renders at build time; fix invalid math detected by verification before publishing.
