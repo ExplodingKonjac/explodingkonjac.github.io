@@ -81,107 +81,7 @@ IFU 需要维护 $\mathrm{PC}$ 计数器并进行取指，还要支持跳转操�
 
 :::figure[IFU 模块实现]{#p3-ifu-implementation}
 
-```tikz IFU 模块数据通路实现图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  const/.style={font=\footnotesize\ttfamily, anchor=east},
-  lbl/.style={font=\small\sffamily}
-]
-
-% Left input ports
-\node[port, anchor=east] (in_we) at (0, 3.4) {pc\_we};
-\node[port, anchor=east] (in_wd) at (0, 0.5) {pc\_wd[31:0]};
-
-% Constant 4 (for PC + 4)
-\node[const] (c4) at (1.35, 1.8) {0x4};
-\draw[wire] (c4.east) -- (2.0, 1.8);
-
-% Constant 0x3000 (for pc_wd - 0x3000)
-\node[const] (c3000_sub) at (1.35, 0.1) {0x3000};
-\draw[wire] (c3000_sub.east) -- (2.0, 0.1);
-
-% Top-left Adder (+)
-\draw[block] (2.0, 1.55) rectangle (2.9, 2.45);
-\node[lbl] at (2.45, 2.0) {\large $+$};
-
-% Bottom-left Subtractor (-)
-\draw[block] (2.0, -0.15) rectangle (2.9, 0.75);
-\node[lbl] at (2.45, 0.3) {\large $-$};
-
-% Wire from pc_wd to Subtractor
-\draw[bus] (in_wd.east) -- (2.0, 0.5);
-
-% 2-to-1 MUX (trapezoid)
-\draw[block] (3.8, 0.0) -- (3.8, 2.3) -- (4.55, 1.85) -- (4.55, 0.45) -- cycle;
-\node[font=\scriptsize\sffamily] at (3.98, 2.0) {0};
-\node[font=\scriptsize\sffamily] at (3.98, 0.3) {1};
-\node[font=\scriptsize\sffamily] at (4.22, 1.15) {MUX};
-
-% Wires into MUX
-\draw[bus] (2.9, 2.0) -- (3.8, 2.0);
-\draw[bus] (2.9, 0.3) -- (3.8, 0.3);
-
-% Wire from MUX to PC
-\draw[bus] (4.55, 1.15) -- (5.45, 1.15);
-
-% PC Register
-\draw[block] (5.45, 0.45) rectangle (6.35, 1.85);
-\node[lbl] at (5.9, 1.22) {\textbf{PC}};
-% Clock triangle
-\draw[line width=0.6pt] (5.78, 0.45) -- (5.9, 0.63) -- (6.02, 0.45);
-
-% PC output trunk & junction
-\coordinate (pc_out) at (7.1, 1.15);
-\draw[line width=0.9pt] (6.35, 1.15) -- (pc_out);
-\fill (pc_out) circle (1.6pt);
-
-% Feedback wire to PC + 4 and PC + 0x3000
-\coordinate (pc_top) at (7.1, 2.85);
-\draw[line width=0.9pt] (pc_out) -- (pc_top);
-\fill (pc_top) circle (1.6pt);
-
-% Feedback left to PC + 4
-\draw[bus] (pc_top) -- (1.45, 2.85) -- (1.45, 2.2) -- (2.0, 2.2);
-
-% Wire from pc_we to MUX select (with white halo over crossing)
-\draw[line width=2.6pt, white] (4.175, 3.05) -- (4.175, 2.65);
-\draw[wire] (in_we.east) -- (4.175, 3.4) -- (4.175, 2.075);
-
-% Top-right Adder (+ 0x3000)
-\draw[block] (8.85, 2.2) rectangle (9.75, 3.1);
-\node[lbl] at (9.3, 2.65) {\large $+$};
-\draw[bus] (pc_top) -- (8.85, 2.85);
-\node[const] (c3000_add) at (8.45, 2.45) {0x3000};
-\draw[wire] (c3000_add.east) -- (8.85, 2.45);
-
-% Output pc_data[31:0]
-\node[port, anchor=west] (out_pc) at (11.1, 2.65) {pc\_data[31:0]};
-\draw[bus] (9.75, 2.65) -- (out_pc.west);
-
-% Branch down to ROM
-\draw[bus] (pc_out) -- (7.1, -0.35) -- (8.85, -0.35);
-% Bit-slice [13:2]
-\draw[line width=0.7pt] (7.85, -0.48) -- (8.05, -0.22);
-\node[font=\scriptsize\ttfamily] at (7.95, -0.02) {[13:2]};
-
-% ROM (Instruction Memory)
-\draw[block] (8.85, -1.0) rectangle (10.35, 0.3);
-\node[lbl] at (9.6, -0.35) {\textbf{ROM}};
-\node[font=\scriptsize\ttfamily] at (9.01, -0.35) {A};
-\node[font=\scriptsize\ttfamily] at (10.19, -0.35) {D};
-
-% Output instr[31:0]
-\node[port, anchor=west] (out_instr) at (11.1, -0.35) {instr[31:0]};
-\draw[bus] (10.35, -0.35) -- (out_instr.west);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ifu-implementation.md]
 
 :::
 
@@ -201,51 +101,7 @@ DM 的输出端口只有 `mem_data[31:0]` 表示读取出的字节。
 
 :::figure[DM 模块实现]{#p3-dm-implementation}
 
-```tikz DM 模块数据通路实现图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  lbl/.style={font=\small\sffamily}
-]
-
-% Left input ports
-\node[port, anchor=east] (in_we) at (0, 2.2) {mem\_we};
-\node[port, anchor=east] (in_addr) at (0, 1.2) {mem\_addr[31:0]};
-\node[port, anchor=east] (in_wd) at (0, 0.4) {mem\_wd[31:0]};
-
-% RAM block
-\draw[block] (2.8, -0.1) rectangle (5.2, 1.65);
-\node[lbl] at (4.0, 0.82) {\textbf{RAM}};
-
-% Port labels inside RAM
-\node[font=\scriptsize\ttfamily] at (4.0, 1.48) {WE};
-\node[font=\scriptsize\ttfamily] at (2.98, 1.2) {A};
-\node[font=\scriptsize\ttfamily] at (3.12, 0.4) {Din};
-\node[font=\scriptsize\ttfamily] at (4.86, 0.8) {Dout};
-
-% Clock triangle at bottom
-\draw[line width=0.6pt] (3.88, -0.1) -- (4.0, 0.08) -- (4.12, -0.1);
-
-% Wires from inputs to RAM
-\draw[wire] (in_we.east) -- (4.0, 2.2) -- (4.0, 1.65);
-\draw[bus] (in_addr.east) -- (2.8, 1.2);
-\draw[bus] (in_wd.east) -- (2.8, 0.4);
-
-% Bit-slice [25:2] on mem_addr
-\draw[line width=0.7pt] (1.3, 1.07) -- (1.5, 1.33);
-\node[font=\scriptsize\ttfamily] at (1.4, 1.53) {[25:2]};
-
-% Output port
-\node[port, anchor=west] (out_data) at (6.2, 0.8) {mem\_data[31:0]};
-\draw[bus] (5.2, 0.8) -- (out_data.west);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-dm-implementation.md]
 
 :::
 
@@ -255,42 +111,7 @@ DEC 只需要用 splitter 拆线就行了。输入信号只有 `instr[31:0]`，�
 
 :::figure[DEC 模块实现]{#p3-dec-implementation}
 
-```tikz DEC 模块分线示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  bus/.style={draw=black, line width=0.9pt, ->},
-  port/.style={font=\small\ttfamily},
-  slice/.style={font=\scriptsize\ttfamily}
-]
-
-% Input port
-\node[port, anchor=east] (in_instr) at (0, 0.175) {instr[31:0]};
-\draw[line width=1.1pt] (in_instr.east) -- (1.4, 0.175);
-
-% Vertical splitter trunk
-\draw[line width=1.4pt] (1.4, -2.1) -- (1.4, 2.45);
-
-% Output taps with bit-slice notation
-\foreach \y/\bits/\name in {
-  2.45/{[31:26]}/opcode[5:0],
-  1.80/{[25:21]}/rs[4:0],
-  1.15/{[20:16]}/rt[4:0],
-  0.50/{[15:11]}/rd[4:0],
-  -0.15/{[10:6]}/shamt[4:0],
-  -0.80/{[5:0]}/funct[5:0],
-  -1.45/{[15:0]}/imm[15:0],
-  -2.10/{[25:0]}/jmm[25:0]
-} {
-  \draw[bus] (1.4, \y) -- (3.3, \y);
-  \draw[line width=0.7pt] (2.25, \y - 0.11) -- (2.45, \y + 0.11);
-  \node[slice] at (2.35, \y + 0.25) {\bits};
-  \node[port, anchor=west] at (3.4, \y) {\name};
-}
-
-\end{tikzpicture}
-```
+:::include[figures/p3-dec-implementation.md]
 
 :::
 
@@ -315,115 +136,7 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[GRF 模块实现]{#p3-grf-implementation}
 
-```tikz GRF 模块数据通路实现图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  lbl/.style={font=\small\sffamily}
-]
-
-% === Left Inputs ===
-\node[port, anchor=east] (in_addr) at (0, 1.55) {reg\_addr[4:0]};
-\node[port, anchor=east] (in_we)   at (0, 2.55) {reg\_we};
-\node[port, anchor=east] (in_wd)   at (0, -0.45) {reg\_wd[31:0]};
-
-% === 5-to-32 Decoder ===
-\draw[block] (1.0, 0.35) rectangle (2.3, 2.05);
-\node[lbl, align=center] at (1.65, 1.2) {\textbf{5$\to$32}\\[-2pt]\scriptsize Decoder};
-\node[font=\scriptsize\ttfamily] at (1.65, 1.9) {en};
-\draw[wire] (in_we.east) -- (1.65, 2.55) -- (1.65, 2.05);
-\draw[bus] (in_addr.east) -- (1.0, 1.55);
-
-% === Register File (R0, R1, ..., R31) ===
-% R0 (hardwired to 0)
-\draw[block] (3.3, 2.1) rectangle (4.45, 2.7);
-\node[font=\footnotesize\ttfamily] at (3.875, 2.4) {R0 = 0};
-
-% R1
-\draw[block] (3.3, 1.15) rectangle (4.45, 1.85);
-\node[font=\small\ttfamily] at (3.95, 1.53) {R1};
-\draw[line width=0.6pt] (3.75, 1.15) -- (3.875, 1.31) -- (4.0, 1.15);
-\node[font=\tiny\ttfamily] at (3.46, 1.65) {en};
-\node[font=\tiny\ttfamily] at (3.42, 1.35) {D};
-
-% Vertical dots
-\node at (3.875, 0.72) {$\vdots$};
-
-% R31
-\draw[block] (3.3, -0.3) rectangle (4.45, 0.4);
-\node[font=\small\ttfamily] at (3.95, 0.08) {R31};
-\draw[line width=0.6pt] (3.75, -0.3) -- (3.875, -0.14) -- (4.0, -0.3);
-\node[font=\tiny\ttfamily] at (3.46, 0.2) {en};
-\node[font=\tiny\ttfamily] at (3.42, -0.1) {D};
-
-% Decoder outputs -> en of R1, R31
-\draw[wire] (2.3, 1.65) -- (3.3, 1.65);
-\node at (2.8, 0.95) {$\vdots$};
-\draw[wire] (2.3, 0.7) -- (2.6, 0.7) -- (2.6, 0.2) -- (3.3, 0.2);
-
-% reg_wd bus -> D of R1, R31 (with white halo over en crossing)
-\draw[line width=0.9pt] (in_wd.east) -- (2.95, -0.45) -- (2.95, 0.05);
-\draw[line width=2.4pt, white] (2.95, 0.08) -- (2.95, 0.32);
-\draw[line width=0.9pt] (2.95, 0.05) -- (2.95, 1.35);
-\draw[bus] (2.95, 1.35) -- (3.3, 1.35);
-\draw[bus] (2.95, -0.1) -- (3.3, -0.1);
-\fill (2.95, -0.1) circle (1.5pt);
-
-% === Two 32-to-1 MUXes ===
-% Top MUX (rs_data)
-\draw[block] (6.3, 0.9) -- (6.3, 2.8) -- (7.35, 2.35) -- (7.35, 1.35) -- cycle;
-\node[lbl, align=center] at (6.92, 1.85) {\scriptsize 32:1\\[-2pt]\scriptsize MUX};
-\node[font=\tiny\ttfamily] at (6.44, 2.4) {0};
-\node[font=\tiny\ttfamily] at (6.44, 1.95) {1};
-\node[font=\tiny\ttfamily] at (6.44, 1.55) {$\vdots$};
-\node[font=\tiny\ttfamily] at (6.46, 1.15) {31};
-
-% Bottom MUX (rt_data)
-\draw[block] (6.3, -1.3) -- (6.3, 0.6) -- (7.35, 0.15) -- (7.35, -0.85) -- cycle;
-\node[lbl, align=center] at (6.92, -0.35) {\scriptsize 32:1\\[-2pt]\scriptsize MUX};
-\node[font=\tiny\ttfamily] at (6.44, 0.2) {0};
-\node[font=\tiny\ttfamily] at (6.44, -0.25) {1};
-\node[font=\tiny\ttfamily] at (6.44, -0.65) {$\vdots$};
-\node[font=\tiny\ttfamily] at (6.46, -1.05) {31};
-
-% Register outputs -> both MUXes
-% R0 (y=2.4)
-\draw[bus] (4.45, 2.4) -- (6.3, 2.4);
-\fill (4.95, 2.4) circle (1.5pt);
-\draw[bus] (4.95, 2.4) -- (4.95, 0.2) -- (6.3, 0.2);
-
-% R1 (y=1.5 -> top 1.95, bot -0.25)
-\draw[line width=0.9pt] (4.45, 1.5) -- (5.3, 1.5);
-\fill (5.3, 1.5) circle (1.5pt);
-\draw[bus] (5.3, 1.5) -- (5.3, 1.95) -- (6.3, 1.95);
-\draw[bus] (5.3, 1.5) -- (5.3, -0.25) -- (6.3, -0.25);
-
-% R31 (y=0.05 -> top 1.15, bot -1.05)
-\draw[line width=0.9pt] (4.45, 0.05) -- (5.65, 0.05);
-\fill (5.65, 0.05) circle (1.5pt);
-\draw[bus] (5.65, 0.05) -- (5.65, 1.15) -- (6.3, 1.15);
-\draw[bus] (5.65, 0.05) -- (5.65, -1.05) -- (6.3, -1.05);
-
-% MUX select inputs (rs[4:0], rt[4:0])
-\node[port, anchor=south] (in_rs) at (6.825, 3.15) {rs[4:0]};
-\draw[bus] (in_rs.south) -- (6.825, 2.575);
-
-\node[port, anchor=north] (in_rt) at (6.825, -1.65) {rt[4:0]};
-\draw[bus] (in_rt.north) -- (6.825, -1.075);
-
-% === Right Outputs ===
-\node[port, anchor=west] (out_rs) at (8.3, 1.85) {rs\_data[31:0]};
-\node[port, anchor=west] (out_rt) at (8.3, -0.35) {rt\_data[31:0]};
-\draw[bus] (7.35, 1.85) -- (out_rs.west);
-\draw[bus] (7.35, -0.35) -- (out_rt.west);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-grf-implementation.md]
 
 :::
 
@@ -439,90 +152,7 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[Controlled buffer]{#p3-controlled-buffer}
 
-```tikz Controlled buffer 元件外观与 CMOS 传输门原理图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  lbl/.style={font=\small\sffamily}
-]
-
-% ==========================================
-% Left Column: Controlled Buffer Symbol
-% ==========================================
-\node[port, anchor=east] (sym_in) at (0.6, 0.0) {in};
-\node[port, anchor=west] (sym_out) at (3.4, 0.0) {out};
-\node[port, anchor=north] (sym_ctrl) at (2.0, -1.0) {ctrl};
-
-% Buffer triangle
-\draw[block] (1.5, -0.55) -- (1.5, 0.55) -- (2.55, 0.0) -- cycle;
-
-% Connections
-\draw[wire] (sym_in.east) -- (1.5, 0.0);
-\draw[wire] (2.55, 0.0) -- (sym_out.west);
-\draw[wire] (sym_ctrl.north) -- (2.0, -0.29);
-
-\node[lbl] at (2.0, -1.95) {(a) Symbol};
-
-% ==========================================
-% Vertical Divider
-% ==========================================
-\draw[dashed, line width=0.5pt] (4.25, -2.1) -- (4.25, 1.8);
-
-% ==========================================
-% Right Column: Parallel MOS (Transmission Gate)
-% ==========================================
-\node[port, anchor=east] (tg_in) at (5.45, 0.0) {in};
-\node[port, anchor=west] (tg_out) at (9.95, 0.0) {out};
-\node[port, anchor=east] (tg_ctrl) at (5.45, -1.35) {ctrl};
-
-% Input trunk & split
-\coordinate (tg_split) at (6.35, 0.0);
-\draw[line width=0.8pt] (tg_in.east) -- (tg_split);
-\fill (tg_split) circle (1.5pt);
-
-% --- Top Branch: PMOS ---
-\draw[line width=0.8pt] (tg_split) -- (6.35, 0.8) -- (7.4, 0.8) -- (7.4, 0.96);
-\draw[line width=0.8pt] (7.3, 0.96) -- (8.2, 0.96); % channel
-\draw[line width=0.8pt] (8.1, 0.96) -- (8.1, 0.8) -- (9.15, 0.8) -- (9.15, 0.0);
-\draw[line width=0.8pt] (7.3, 1.07) -- (8.2, 1.07); % gate bar
-\draw[fill=white, line width=0.7pt] (7.75, 1.15) circle (2.2pt); % PMOS bubble
-\node[font=\scriptsize\sffamily, anchor=west] at (8.3, 1.05) {PMOS};
-
-% --- Bottom Branch: NMOS ---
-\draw[line width=0.8pt] (tg_split) -- (6.35, -0.8) -- (7.4, -0.8) -- (7.4, -0.96);
-\draw[line width=0.8pt] (7.3, -0.96) -- (8.2, -0.96); % channel
-\draw[line width=0.8pt] (8.1, -0.96) -- (8.1, -0.8) -- (9.15, -0.8) -- (9.15, 0.0);
-\draw[line width=0.8pt] (7.3, -1.07) -- (8.2, -1.07); % gate bar
-\node[font=\scriptsize\sffamily, anchor=west] at (8.3, -1.05) {NMOS};
-
-% Output merge
-\fill (9.15, 0.0) circle (1.5pt);
-\draw[wire] (9.15, 0.0) -- (tg_out.west);
-
-% --- Control & Inverter ---
-\draw[line width=0.8pt] (tg_ctrl.east) -- (7.75, -1.35) -- (7.75, -1.07);
-\fill (5.85, -1.35) circle (1.5pt);
-
-% Wire up to inverter (with white halo crossing tg_in)
-\draw[line width=0.8pt] (5.85, -1.35) -- (5.85, -0.15);
-\draw[line width=2.4pt, white] (5.85, -0.12) -- (5.85, 0.12);
-\draw[line width=0.8pt] (5.85, -0.15) -- (5.85, 1.42) -- (6.45, 1.42);
-
-% Inverter (NOT gate)
-\draw[block] (6.45, 1.22) -- (6.45, 1.62) -- (6.85, 1.42) -- cycle;
-\draw[fill=white, line width=0.7pt] (6.91, 1.42) circle (2.0pt);
-
-% Inverter output to PMOS gate
-\draw[line width=0.8pt] (6.97, 1.42) -- (7.75, 1.42) -- (7.75, 1.23);
-
-\node[lbl] at (7.75, -1.95) {(b) CMOS Transmission Gate};
-
-\end{tikzpicture}
-```
+:::include[figures/p3-controlled-buffer.md]
 
 :::
 
@@ -532,67 +162,7 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[ALU 模块实现]{#p3-alu-implementation}
 
-```tikz ALU 模块三态总线实现示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  lbl/.style={font=\small\sffamily}
-]
-
-% Four ALU slices: (y_center, op_val, op_sym, in1, in2, desc)
-\foreach \yc/\k/\sym/\ina/\inb/\desc in {
-  3.6/0/{$+$}/alu\_A/alu\_B/{ADD: A + B},
-  1.4/1/{$-$}/alu\_A/alu\_B/{SUB: A - B},
-  -0.8/2/{$|$}/alu\_A/alu\_B/{OR: A | B},
-  -3.0/3/{$\ll$}/alu\_B/16/{LUI: B << 16}
-} {
-  % Comparator (alu_op == k)
-  \node[port, anchor=east] at (0.2, \yc + 0.55) {alu\_op};
-  \draw[block] (0.9, \yc + 0.33) rectangle (1.9, \yc + 0.77);
-  \node[font=\footnotesize\ttfamily] at (1.4, \yc + 0.55) {== \k};
-  \draw[wire] (0.2, \yc + 0.55) -- (0.9, \yc + 0.55);
-
-  % Operation unit
-  \node[port, anchor=east] at (0.2, \yc + 0.02) {\ina};
-  \node[port, anchor=east] at (0.2, \yc - 0.38) {\inb};
-  \draw[block] (0.9, \yc - 0.55) rectangle (1.9, \yc + 0.18);
-  \node[lbl] at (1.4, \yc - 0.185) {\sym};
-  \draw[bus] (0.2, \yc + 0.02) -- (0.9, \yc + 0.02);
-  \draw[bus] (0.2, \yc - 0.38) -- (0.9, \yc - 0.38);
-
-  % Controlled buffer
-  \draw[block] (2.8, \yc - 0.52) -- (2.8, \yc + 0.15) -- (3.55, \yc - 0.185) -- cycle;
-  \draw[bus] (1.9, \yc - 0.185) -- (2.8, \yc - 0.185);
-  \draw[wire] (1.9, \yc + 0.55) -- (3.15, \yc + 0.55) -- (3.15, \yc - 0.01);
-
-  % Connect to shared alu_res bus at x = 4.4
-  \draw[bus] (3.55, \yc - 0.185) -- (4.4, \yc - 0.185);
-  \fill (4.4, \yc - 0.185) circle (1.6pt);
-
-  % Slice description
-  \node[font=\scriptsize\ttfamily, anchor=south west] at (2.05, \yc + 0.58) {\desc};
-}
-
-% Shared tri-state output bus (alu_res)
-\draw[line width=1.1pt] (4.4, 3.415) -- (4.4, -3.185);
-\fill (4.4, 0.2) circle (1.6pt);
-\node[port, anchor=west] (out_data) at (5.4, 0.2) {alu\_res};
-\draw[bus] (4.4, 0.2) -- (out_data.west);
-
-% Pull-down resistor to 0
-\draw[line width=0.8pt] (4.4, -3.185) -- (4.4, -3.55)
-  -- (4.26, -3.62) -- (4.54, -3.74) -- (4.26, -3.86)
-  -- (4.54, -3.98) -- (4.26, -4.10) -- (4.4, -4.17)
-  -- (4.4, -4.45);
-\node[font=\footnotesize\ttfamily, anchor=north] at (4.4, -4.45) {0};
-
-\end{tikzpicture}
-```
+:::include[figures/p3-alu-implementation.md]
 
 :::
 
@@ -619,45 +189,7 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[绿框]{#p3-green-box}
 
-```tikz CTRL 模块绿框写法示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.2pt}
-]
-
-% Left comparators: opcode == 00, funct == 00
-\node[port, anchor=east] (in_op) at (0, 2.7) {opcode};
-\draw[block] (0.55, 2.48) rectangle (1.55, 2.92);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.7) {== 00};
-\draw[wire] (in_op.east) -- (0.55, 2.7);
-
-\node[port, anchor=east] (in_fn) at (0, 2.0) {funct};
-\draw[block] (0.55, 1.78) rectangle (1.55, 2.22);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.0) {== 00};
-\draw[wire] (in_fn.east) -- (0.55, 2.0);
-
-% AND gate
-\draw[block] (2.3, 1.95) -- (2.7, 1.95) arc (-90:90:0.4) -- (2.3, 2.75) -- cycle;
-\draw[wire] (1.55, 2.7) -- (1.9, 2.7) -- (1.9, 2.52) -- (2.3, 2.52);
-\draw[wire] (1.55, 2.0) -- (1.9, 2.0) -- (1.9, 2.18) -- (2.3, 2.18);
-
-% Green box wire loop
-\draw[gwire] (0.0, -1.4) rectangle (9.2, 1.4);
-
-% AND output -> green box
-\draw[gwire] (3.1, 2.35) -- (3.65, 2.35) -- (3.65, 1.4);
-\fill[green!65!black] (3.65, 1.4) circle (1.8pt);
-
-% Template label
-\node[font=\small\ttfamily, anchor=south east] at (9.2, 1.6) {NOP: TEMPLATE};
-
-\end{tikzpicture}
-```
+:::include[figures/p3-green-box.md]
 
 :::
 
@@ -667,464 +199,43 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[ADD 指令实现]{#p3-ctrl-add}
 
-```tikz ADD 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 00 AND funct == 20
-\node[port, anchor=east] (in_op) at (0, 2.7) {opcode};
-\draw[block] (0.55, 2.48) rectangle (1.55, 2.92);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.7) {== 00};
-\draw[wire] (in_op.east) -- (0.55, 2.7);
-
-\node[port, anchor=east] (in_fn) at (0, 2.0) {funct};
-\draw[block] (0.55, 1.78) rectangle (1.55, 2.22);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.0) {== 20};
-\draw[wire] (in_fn.east) -- (0.55, 2.0);
-
-\draw[block] (2.3, 1.95) -- (2.7, 1.95) arc (-90:90:0.4) -- (2.3, 2.75) -- cycle;
-\draw[wire] (1.55, 2.7) -- (1.9, 2.7) -- (1.9, 2.52) -- (2.3, 2.52);
-\draw[wire] (1.55, 2.0) -- (1.9, 2.0) -- (1.9, 2.18) -- (2.3, 2.18);
-
-% Green box
-\draw[gwire] (0.0, -3.0) rectangle (10.4, 1.4);
-\draw[gwire] (3.1, 2.35) -- (3.65, 2.35) -- (3.65, 1.4);
-\fill[green!65!black] (3.65, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {ADD: rd <- rs + rt};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50, 6.15/-1.15, 5.70/-1.80, 5.25/-2.45} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Buffer rows
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.80/7.50/{alu\_res}/{reg\_wd},
-  0.15/7.05/rd/{reg\_addr},
-  -0.50/6.60/1/{reg\_we},
-  -1.15/6.15/0/{alu\_op},
-  -1.80/5.70/{rs\_data}/{alu\_A},
-  -2.45/5.25/{rt\_data}/{alu\_B}
-} {
-  \node[port, anchor=east] at (4.6, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.6, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-add.md]
 
 :::
 
 :::figure[SUB 指令实现]{#p3-ctrl-sub}
 
-```tikz SUB 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 00 AND funct == 22
-\node[port, anchor=east] (in_op) at (0, 2.7) {opcode};
-\draw[block] (0.55, 2.48) rectangle (1.55, 2.92);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.7) {== 00};
-\draw[wire] (in_op.east) -- (0.55, 2.7);
-
-\node[port, anchor=east] (in_fn) at (0, 2.0) {funct};
-\draw[block] (0.55, 1.78) rectangle (1.55, 2.22);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.0) {== 22};
-\draw[wire] (in_fn.east) -- (0.55, 2.0);
-
-\draw[block] (2.3, 1.95) -- (2.7, 1.95) arc (-90:90:0.4) -- (2.3, 2.75) -- cycle;
-\draw[wire] (1.55, 2.7) -- (1.9, 2.7) -- (1.9, 2.52) -- (2.3, 2.52);
-\draw[wire] (1.55, 2.0) -- (1.9, 2.0) -- (1.9, 2.18) -- (2.3, 2.18);
-
-% Green box
-\draw[gwire] (0.0, -3.0) rectangle (10.4, 1.4);
-\draw[gwire] (3.1, 2.35) -- (3.65, 2.35) -- (3.65, 1.4);
-\fill[green!65!black] (3.65, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {SUB: rd <- rs - rt};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50, 6.15/-1.15, 5.70/-1.80, 5.25/-2.45} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Buffer rows
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.80/7.50/{alu\_res}/{reg\_wd},
-  0.15/7.05/rd/{reg\_addr},
-  -0.50/6.60/1/{reg\_we},
-  -1.15/6.15/1/{alu\_op},
-  -1.80/5.70/{rs\_data}/{alu\_A},
-  -2.45/5.25/{rt\_data}/{alu\_B}
-} {
-  \node[port, anchor=east] at (4.6, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.6, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-sub.md]
 
 :::
 
 :::figure[ORI 指令实现]{#p3-ctrl-ori}
 
-```tikz ORI 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 0d
-\node[port, anchor=east] (in_op) at (0, 2.3) {opcode};
-\draw[block] (0.55, 2.08) rectangle (1.55, 2.52);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.3) {== 0d};
-\draw[wire] (in_op.east) -- (0.55, 2.3);
-
-% Green box
-\draw[gwire] (0.0, -3.0) rectangle (10.4, 1.4);
-\draw[gwire] (1.55, 2.3) -- (2.2, 2.3) -- (2.2, 1.4);
-\fill[green!65!black] (2.2, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {ORI: rt <- rs | imm};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50, 6.15/-1.15, 5.70/-1.80, 5.25/-2.45} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Rows 0..4
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.80/7.50/{alu\_res}/{reg\_wd},
-  0.15/7.05/rt/{reg\_addr},
-  -0.50/6.60/1/{reg\_we},
-  -1.15/6.15/2/{alu\_op},
-  -1.80/5.70/{rs\_data}/{alu\_A}
-} {
-  \node[port, anchor=east] at (4.6, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.6, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-% Row 5: imm -> ZeroExt -> alu_B
-\node[port, anchor=east] (r5_imm) at (2.8, -2.45) {imm};
-\draw[block] (3.25, -2.67) rectangle (4.4, -2.23);
-\node[font=\scriptsize\sffamily] at (3.825, -2.45) {ZeroExt};
-\draw[bus] (r5_imm.east) -- (3.25, -2.45);
-\draw[block] (5.25, -2.67) -- (5.25, -2.23) -- (5.8, -2.45) -- cycle;
-\draw[bus] (4.4, -2.45) -- (5.25, -2.45);
-\node[port, anchor=west] at (8.55, -2.45) {alu\_B};
-\draw[bus] (5.8, -2.45) -- (8.55, -2.45);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-ori.md]
 
 :::
 
 :::figure[LUI 指令实现]{#p3-ctrl-lui}
 
-```tikz LUI 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 0f
-\node[port, anchor=east] (in_op) at (0, 2.3) {opcode};
-\draw[block] (0.55, 2.08) rectangle (1.55, 2.52);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.3) {== 0f};
-\draw[wire] (in_op.east) -- (0.55, 2.3);
-
-% Green box
-\draw[gwire] (0.0, -1.1) rectangle (10.4, 1.4);
-\draw[gwire] (1.55, 2.3) -- (2.2, 2.3) -- (2.2, 1.4);
-\fill[green!65!black] (2.2, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {LUI: rt <- imm << 16};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Row 0: imm -> << 16 -> reg_wd
-\node[port, anchor=east] (r0_imm) at (3.0, 0.80) {imm};
-\draw[block] (3.45, 0.58) rectangle (4.45, 1.02);
-\node[font=\scriptsize\ttfamily] at (3.95, 0.80) {<< 16};
-\draw[bus] (r0_imm.east) -- (3.45, 0.80);
-\draw[block] (7.50, 0.58) -- (7.50, 1.02) -- (8.05, 0.80) -- cycle;
-\draw[bus] (4.45, 0.80) -- (7.50, 0.80);
-\node[port, anchor=west] at (8.55, 0.80) {reg\_wd};
-\draw[bus] (8.05, 0.80) -- (8.55, 0.80);
-
-% Rows 1..2
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.15/7.05/rt/{reg\_addr},
-  -0.50/6.60/1/{reg\_we}
-} {
-  \node[port, anchor=east] at (4.6, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.6, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-lui.md]
 
 :::
 
 :::figure[LW 指令实现]{#p3-ctrl-lw}
 
-```tikz LW 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 23
-\node[port, anchor=east] (in_op) at (0, 2.3) {opcode};
-\draw[block] (0.55, 2.08) rectangle (1.55, 2.52);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.3) {== 23};
-\draw[wire] (in_op.east) -- (0.55, 2.3);
-
-% Green box
-\draw[gwire] (0.0, -3.65) rectangle (10.4, 1.4);
-\draw[gwire] (1.55, 2.3) -- (2.2, 2.3) -- (2.2, 1.4);
-\fill[green!65!black] (2.2, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {LW: rt <- M[rs + imm]};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50, 6.15/-1.15, 5.70/-1.80, 5.25/-2.45, 4.80/-3.10} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Rows 0..5
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.80/7.50/{mem\_data}/{reg\_wd},
-  0.15/7.05/rt/{reg\_addr},
-  -0.50/6.60/1/{reg\_we},
-  -1.15/6.15/{alu\_res}/{mem\_addr},
-  -1.80/5.70/0/{alu\_op},
-  -2.45/5.25/{rs\_data}/{alu\_A}
-} {
-  \node[port, anchor=east] at (4.4, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.4, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-% Row 6: imm -> SignExt -> alu_B
-\node[port, anchor=east] (r6_imm) at (2.4, -3.10) {imm};
-\draw[block] (2.85, -3.32) rectangle (4.0, -2.88);
-\node[font=\scriptsize\sffamily] at (3.425, -3.10) {SignExt};
-\draw[bus] (r6_imm.east) -- (2.85, -3.10);
-\draw[block] (4.80, -3.32) -- (4.80, -2.88) -- (5.35, -3.10) -- cycle;
-\draw[bus] (4.0, -3.10) -- (4.80, -3.10);
-\node[port, anchor=west] at (8.55, -3.10) {alu\_B};
-\draw[bus] (5.35, -3.10) -- (8.55, -3.10);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-lw.md]
 
 :::
 
 :::figure[SW 指令实现]{#p3-ctrl-sw}
 
-```tikz SW 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 2b
-\node[port, anchor=east] (in_op) at (0, 2.3) {opcode};
-\draw[block] (0.55, 2.08) rectangle (1.55, 2.52);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.3) {== 2b};
-\draw[wire] (in_op.east) -- (0.55, 2.3);
-
-% Green box
-\draw[gwire] (0.0, -3.0) rectangle (10.4, 1.4);
-\draw[gwire] (1.55, 2.3) -- (2.2, 2.3) -- (2.2, 1.4);
-\fill[green!65!black] (2.2, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.4, 1.55) {SW: M[rs + imm] <- rt};
-
-% Green drop lines
-\foreach \xb/\y in {7.5/0.80, 7.05/0.15, 6.60/-0.50, 6.15/-1.15, 5.70/-1.80, 5.25/-2.45} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \y + 0.13);
-}
-
-% Rows 0..4
-\foreach \y/\xb/\inlbl/\outlbl in {
-  0.80/7.50/{rt\_data}/{mem\_wd},
-  0.15/7.05/1/{mem\_we},
-  -0.50/6.60/{alu\_res}/{mem\_addr},
-  -1.15/6.15/0/{alu\_op},
-  -1.80/5.70/{rs\_data}/{alu\_A}
-} {
-  \node[port, anchor=east] at (4.6, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (4.6, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.55, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.55, \y);
-}
-
-% Row 5: imm -> SignExt -> alu_B
-\node[port, anchor=east] (r5_imm) at (2.8, -2.45) {imm};
-\draw[block] (3.25, -2.67) rectangle (4.4, -2.23);
-\node[font=\scriptsize\sffamily] at (3.825, -2.45) {SignExt};
-\draw[bus] (r5_imm.east) -- (3.25, -2.45);
-\draw[block] (5.25, -2.67) -- (5.25, -2.23) -- (5.8, -2.45) -- cycle;
-\draw[bus] (4.4, -2.45) -- (5.25, -2.45);
-\node[port, anchor=west] at (8.55, -2.45) {alu\_B};
-\draw[bus] (5.8, -2.45) -- (8.55, -2.45);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-sw.md]
 
 :::
 
 :::figure[BEQ 指令实现]{#p3-ctrl-beq}
 
-```tikz BEQ 指令控制逻辑示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.9pt, ->},
-  block/.style={draw=black, fill=white, line width=0.8pt},
-  port/.style={font=\small\ttfamily},
-  gwire/.style={draw=green!65!black, line width=1.1pt},
-  gdrop/.style={draw=green!65!black, line width=0.8pt, ->}
-]
-
-% Activation: opcode == 04
-\node[port, anchor=east] (in_op) at (0, 2.3) {opcode};
-\draw[block] (0.55, 2.08) rectangle (1.55, 2.52);
-\node[font=\footnotesize\ttfamily] at (1.05, 2.3) {== 04};
-\draw[wire] (in_op.east) -- (0.55, 2.3);
-
-% Green box
-\draw[gwire] (0.0, -2.5) rectangle (10.2, 1.4);
-\draw[gwire] (1.55, 2.3) -- (2.2, 2.3) -- (2.2, 1.4);
-\fill[green!65!black] (2.2, 1.4) circle (1.8pt);
-
-\node[font=\small\ttfamily, anchor=south east] at (10.2, 1.55) {BEQ: pc <- pc + 4 + SignExt(imm << 2)};
-
-% Row 0: pc_data + 4 + SignExt(imm << 2) -> pc_wd
-\node[port, anchor=east] (r0_imm) at (1.1, 0.85) {imm};
-\draw[block] (1.5, 0.65) rectangle (2.35, 1.05);
-\node[font=\scriptsize\ttfamily] at (1.925, 0.85) {<< 2};
-\draw[bus] (r0_imm.east) -- (1.5, 0.85);
-
-\draw[block] (2.65, 0.63) rectangle (3.75, 1.07);
-\node[font=\scriptsize\sffamily] at (3.2, 0.85) {SignExt};
-\draw[bus] (2.35, 0.85) -- (2.65, 0.85);
-
-\node[port, anchor=east] (r0_pc) at (1.8, 0.15) {pc\_data};
-\draw[block] (2.2, -0.05) rectangle (2.9, 0.35);
-\node[font=\small] at (2.55, 0.15) {$+$};
-\draw[bus] (r0_pc.east) -- (2.2, 0.15);
-\node[font=\scriptsize\ttfamily, anchor=east] (r0_c4) at (1.8, -0.22) {0x4};
-\draw[wire] (r0_c4.east) -- (2.0, -0.22) -- (2.0, 0.05) -- (2.2, 0.05);
-
-\draw[block] (4.2, 0.35) rectangle (4.9, 0.85);
-\node[font=\small] at (4.55, 0.6) {$+$};
-\draw[bus] (3.75, 0.85) -- (3.95, 0.85) -- (3.95, 0.72) -- (4.2, 0.72);
-\draw[bus] (2.9, 0.15) -- (3.95, 0.15) -- (3.95, 0.48) -- (4.2, 0.48);
-
-% Green drop lines
-\foreach \xb/\yb in {7.7/0.60, 7.25/-0.05, 6.80/-0.70, 6.35/-1.35, 5.90/-2.00} {
-  \fill[green!65!black] (\xb + 0.25, 1.4) circle (1.6pt);
-  \draw[gdrop] (\xb + 0.25, 1.4) -- (\xb + 0.25, \yb + 0.13);
-}
-
-% Row 0 buffer & out
-\draw[block] (7.7, 0.60 - 0.22) -- (7.7, 0.60 + 0.22) -- (8.25, 0.60) -- cycle;
-\draw[bus] (4.9, 0.60) -- (7.7, 0.60);
-\node[port, anchor=west] at (8.75, 0.60) {pc\_wd};
-\draw[bus] (8.25, 0.60) -- (8.75, 0.60);
-
-% Rows 1..4
-\foreach \y/\xb/\inlbl/\outlbl in {
-  -0.05/7.25/{alu\_res[0]}/{pc\_we},
-  -0.70/6.80/4/{alu\_op},
-  -1.35/6.35/{rs\_data}/{alu\_A},
-  -2.00/5.90/{rt\_data}/{alu\_B}
-} {
-  \node[port, anchor=east] at (5.3, \y) {\inlbl};
-  \draw[block] (\xb, \y - 0.22) -- (\xb, \y + 0.22) -- (\xb + 0.55, \y) -- cycle;
-  \draw[bus] (5.3, \y) -- (\xb, \y);
-  \node[port, anchor=west] at (8.75, \y) {\outlbl};
-  \draw[bus] (\xb + 0.55, \y) -- (8.75, \y);
-}
-
-\end{tikzpicture}
-```
+:::include[figures/p3-ctrl-beq.md]
 
 :::
 
@@ -1136,140 +247,7 @@ GRF 就很简单了，课下都要求造过的。输入信号是：
 
 :::figure[MIPS 单周期 CPU 顶层连接]{#p3-toplevel}
 
-```tikz MIPS 单周期 CPU 顶层模块连接示意图
-\usetikzlibrary{arrows.meta,positioning}
-\begin{tikzpicture}[
-  >=Stealth,
-  line width=0.7pt,
-  wire/.style={draw=black, ->},
-  bus/.style={draw=black, line width=0.8pt, ->},
-  block/.style={draw=black, fill=white, line width=0.9pt},
-  port/.style={font=\tiny\ttfamily},
-  mod/.style={font=\small\sffamily\bfseries}
-]
-
-% ==========================================
-% Modules
-% ==========================================
-% IFU
-\draw[block] (1.2, 2.9) rectangle (3.2, 4.6);
-\node[mod] at (2.2, 3.85) {IFU};
-\draw[line width=0.6pt] (2.08, 2.9) -- (2.2, 3.06) -- (2.32, 2.9);
-\node[port, anchor=west] at (1.25, 4.1) {pc\_we};
-\node[port, anchor=west] at (1.25, 3.5) {pc\_wd};
-\node[port, anchor=east] at (3.15, 4.3) {pc\_data};
-\node[port, anchor=east] at (3.15, 3.6) {instr};
-
-% DEC
-\draw[block] (4.1, 1.65) rectangle (6.0, 4.2);
-\node[mod] at (4.85, 2.75) {DEC};
-\node[port, anchor=west] at (4.15, 3.6) {instr};
-\foreach \y/\name in {
-  4.0/opcode, 3.7/rs, 3.4/rt, 3.1/rd, 2.8/shamt, 2.5/funct, 2.2/imm, 1.9/jmm
-} {
-  \node[port, anchor=east] at (5.95, \y) {\name};
-}
-
-% GRF
-\draw[block] (7.4, -0.5) rectangle (9.65, 1.65);
-\node[mod] at (8.7, 0.35) {GRF};
-\draw[line width=0.6pt] (8.4, -0.5) -- (8.525, -0.34) -- (8.65, -0.5);
-\node[port, anchor=west] at (7.45, 1.35) {rs};
-\node[port, anchor=west] at (7.45, 1.05) {rt};
-\node[port, anchor=west] at (7.45, 0.55) {reg\_we};
-\node[port, anchor=west] at (7.45, 0.25) {reg\_addr};
-\node[port, anchor=west] at (7.45, -0.05) {reg\_wd};
-\node[port, anchor=east] at (9.6, 1.25) {rs\_data};
-\node[port, anchor=east] at (9.6, 0.85) {rt\_data};
-
-% DM
-\draw[block] (1.2, -1.7) rectangle (3.75, -0.1);
-\node[mod] at (2.55, -0.5) {DM};
-\draw[line width=0.6pt] (2.35, -1.7) -- (2.475, -1.54) -- (2.6, -1.7);
-\node[port, anchor=west] at (1.25, -0.4) {mem\_we};
-\node[port, anchor=west] at (1.25, -0.85) {mem\_addr};
-\node[port, anchor=west] at (1.25, -1.3) {mem\_wd};
-\node[port, anchor=east] at (3.7, -0.95) {mem\_data};
-
-% CTRL
-\draw[block] (10.7, 0.4) rectangle (13.9, 4.55);
-\node[mod] at (12.3, 2.5) {CTRL};
-% CTRL Left Inputs
-\foreach \y/\name in {
-  4.3/pc\_data, 4.0/opcode, 3.7/rs, 3.4/rt, 3.1/rd, 2.8/shamt, 2.5/funct, 2.2/imm, 1.9/jmm,
-  1.55/rs\_data, 1.25/rt\_data, 0.95/mem\_data, 0.65/alu\_res
-} {
-  \node[port, anchor=west] at (10.75, \y) {\name};
-}
-% CTRL Right Outputs
-\foreach \y/\name in {
-  4.35/pc\_we, 4.05/pc\_wd,
-  3.55/mem\_we, 3.25/mem\_addr, 2.95/mem\_wd,
-  2.45/reg\_we, 2.15/reg\_addr, 1.85/reg\_wd,
-  1.35/alu\_op, 1.05/alu\_A, 0.75/alu\_B
-} {
-  \node[port, anchor=east] at (13.85, \y) {\name};
-}
-
-% ALU
-\draw[block] (11.2, -1.35) rectangle (13.6, -0.05);
-\node[mod] at (12.4, -0.35) {ALU};
-\node[port, anchor=west] at (11.25, -0.35) {alu\_op};
-\node[port, anchor=west] at (11.25, -0.70) {alu\_A};
-\node[port, anchor=west] at (11.25, -1.05) {alu\_B};
-\node[port, anchor=east] at (13.55, -0.70) {alu\_res};
-
-% ==========================================
-% Connections
-% ==========================================
-% IFU -> DEC (instr)
-\draw[bus] (3.2, 3.6) -- (4.1, 3.6);
-
-% IFU -> CTRL (pc_data)
-\draw[bus] (3.2, 4.3) -- (10.7, 4.3);
-
-% DEC -> CTRL (8 fields)
-\foreach \y in {4.0, 3.7, 3.4, 3.1, 2.8, 2.5, 2.2, 1.9} {
-  \draw[bus] (6.0, \y) -- (10.7, \y);
-}
-
-% DEC -> GRF (rs, rt taps)
-\fill (6.75, 3.7) circle (1.5pt);
-\draw[bus] (6.75, 3.7) -- (6.75, 1.35) -- (7.4, 1.35);
-\fill (6.45, 3.4) circle (1.5pt);
-\draw[bus] (6.45, 3.4) -- (6.45, 1.05) -- (7.4, 1.05);
-
-% GRF -> CTRL (rs_data, rt_data)
-\draw[bus] (9.65, 1.25) -- (10.05, 1.25) -- (10.05, 1.55) -- (10.7, 1.55);
-\draw[bus] (9.65, 0.85) -- (10.22, 0.85) -- (10.22, 1.25) -- (10.7, 1.25);
-
-% DM -> CTRL (mem_data)
-\draw[bus] (3.75, -0.95) -- (10.4, -0.95) -- (10.4, 0.95) -- (10.7, 0.95);
-
-% ALU -> CTRL (alu_res)
-\draw[bus] (13.6, -0.70) -- (13.85, -0.70) -- (13.85, 0.20) -- (10.55, 0.20) -- (10.55, 0.65) -- (10.7, 0.65);
-
-% CTRL -> ALU (alu_op, alu_A, alu_B)
-\draw[bus] (13.9, 1.35) -- (14.2, 1.35) -- (14.2, -1.65) -- (10.95, -1.65) -- (10.95, -0.35) -- (11.2, -0.35);
-\draw[bus] (13.9, 1.05) -- (14.45, 1.05) -- (14.45, -1.90) -- (10.70, -1.90) -- (10.70, -0.70) -- (11.2, -0.70);
-\draw[bus] (13.9, 0.75) -- (14.70, 0.75) -- (14.70, -2.15) -- (10.45, -2.15) -- (10.45, -1.05) -- (11.2, -1.05);
-
-% CTRL -> GRF (reg_we, reg_addr, reg_wd)
-\draw[bus] (13.9, 2.45) -- (14.95, 2.45) -- (14.95, -2.40) -- (6.95, -2.40) -- (6.95, 0.55) -- (7.4, 0.55);
-\draw[bus] (13.9, 2.15) -- (15.20, 2.15) -- (15.20, -2.65) -- (6.70, -2.65) -- (6.70, 0.25) -- (7.4, 0.25);
-\draw[bus] (13.9, 1.85) -- (15.45, 1.85) -- (15.45, -2.90) -- (6.45, -2.90) -- (6.45, -0.05) -- (7.4, -0.05);
-
-% CTRL -> IFU (pc_we, pc_wd)
-\draw[bus] (13.9, 4.35) -- (14.2, 4.35) -- (14.2, 4.95) -- (0.85, 4.95) -- (0.85, 4.1) -- (1.2, 4.1);
-\draw[bus] (13.9, 4.05) -- (14.45, 4.05) -- (14.45, 5.20) -- (0.60, 5.20) -- (0.60, 3.5) -- (1.2, 3.5);
-
-% CTRL -> DM (mem_we, mem_addr, mem_wd)
-\draw[bus] (13.9, 3.55) -- (14.70, 3.55) -- (14.70, 5.45) -- (0.35, 5.45) -- (0.35, -0.4) -- (1.2, -0.4);
-\draw[bus] (13.9, 3.25) -- (14.95, 3.25) -- (14.95, 5.70) -- (0.10, 5.70) -- (0.10, -0.85) -- (1.2, -0.85);
-\draw[bus] (13.9, 2.95) -- (15.20, 2.95) -- (15.20, 5.95) -- (-0.15, 5.95) -- (-0.15, -1.3) -- (1.2, -1.3);
-
-\end{tikzpicture}
-```
+:::include[figures/p3-toplevel.md]
 
 :::
 
@@ -1631,10 +609,10 @@ endmodule
 我们简单讲一下 P4 的加指令。
 
 > `bibsrt` 指令（R 型）
-> 
-> 将 `GRF[rt]` 按照 $4$ 位切成 $8$ 段，形成一个长度为 $8$ 的序列。若 `rs` 中包含奇数个 $1$，将序列小到大排序；否则，将序列从大到小排序。然后将排序后的序列重新拼接成字，写入 `GRF[rd]`。
+>
+> 将 `GPR[rt]` 按照 $4$ 位切成 $8$ 段，形成一个长度为 $8$ 的序列。若 `rs` 中包含奇数个 $1$，将序列小到大排序；否则，将序列从大到小排序。然后将排序后的序列重新拼接成字，写入 `GPR[rd]`。
 
-这是一个算术运算类型的指令，我们只需要在 ALU 中增加一个运算即可。假设 `alu_a` 传 `rs`（注意不是 `GRF[rs]`），`alu_b` 传 `GRF[rt]`，我们只需要做一个选择排序即可：
+这是一个算术运算类型的指令，我们只需要在 ALU 中增加一个运算即可。假设 `alu_a` 传 `rs`（注意不是 `GPR[rs]`），`alu_b` 传 `GRF[rt]`，我们只需要做一个选择排序即可：
 
 ```verilog
 `include "defines.vh"
@@ -1690,3 +668,902 @@ endmodule
 ```
 
 这里就体现出 Verilog 的方便性了：你只需要某种程度上当作 C 写，最终综合成组合逻辑的事情交给综合器解决。
+
+## P5
+
+### 概览
+
+现在我们开始从单周期转向五级流水线 CPU。单周期 CPU 虽然直观，但是时钟周期长度被很严重地限制了，在一个时钟周期内，需要完成取指令、解码、控制信号生成、寄存器堆和 DM 写入的所有操作，延迟很大。
+
+为了提高 CPU 的吞吐量，我们将指令的执行分为若干个阶段，一个周期只执行一个阶段，指令一条条顺次地“流水”过各个阶段。使用流水线后，CPU 时钟周期的要求从不小于完整延迟降低到了不小于最长的阶段的延迟，CPU 的最高允许频率大幅增加了，指令吞吐量也相应增加。
+
+BUAA 计组实现的是五级流水线，分为下面的阶段，即**流水级**：
+
+- IF：维护 $\mathrm{PC}$ 寄存器，实现取指令；
+- ID：解码指令机器码，读取寄存器堆，处理分支跳转，处理阻塞；
+- EX：进行 ALU 运算；
+- MEM：进行 DM 的读取和写入操作；
+- WB：将寄存器值写回寄存器堆；
+
+| 指令 \ 周期 |  1  |  2  |  3  |  4  |  5  |  6  |  7  |  8  |  9  |
+| :---------- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `add`       | IF  | ID  | EX  | MEM | WB  |     |     |     |     |
+| `sub`       |     | IF  | ID  | EX  | MEM | WB  |     |     |     |
+| `ori`       |     |     | IF  | ID  | EX  | MEM | WB  |     |     |
+| `lw`        |     |     |     | IF  | ID  | EX  | MEM | WB  |     |
+| `sw`        |     |     |     |     | IF  | ID  | EX  | MEM | WB  |
+
+流水级之间使用**流水寄存器**来前递信息：前一个流水级在时钟上升沿将结果写入流水寄存器，后一个流水级在下一个周期的组合逻辑中读取这些信息。那么每一个流水寄存器需要前递什么信息呢？
+
+- IF/ID：需要前递 `pc` 和读取出的指令机器码 `instr`；
+- ID/EX：需要前递 `pc`, `instr`，解码出来的指令类型 `instr_id`，以及读取出来的寄存器的值 `rs_data`, `rt_data`；
+- EX/MEM：需要继续前递 `pc`, `instr`, `instr_id`, `rs_data`, `rt_data`。此外还要加上 EX 新算出来的内容，包括 ALU 运算结果 `alu_res`，得到的寄存器堆写入信号 `reg_addr`, `reg_wd`；
+- MEM/WB：只需要前递 `pc` 和寄存器堆写入信号 `reg_addr`, `reg_wd` 即可。
+
+此外，还会存在一些回传的信号。假设 $\mathrm{PC}$ 寄存器在 IF 内维护，寄存器堆在 ID 内维护：
+
+- ID 级处理分支跳转，因此需要向 IF 级传入 `pc_we`, `pc_wd` 信号；
+- WB 级需要写回寄存器堆，因此需要向 ID 级传入 `reg_addr`, `reg_wd` 信号。
+
+这里我们有一些设计小巧思值得注意一下：
+
+- 指令流水的时候，我们只流水 `instr_id` 和完整指令码 `instr`，至于指令码中的具体字段，我们在每个流水级中分别拆出来。这是因为拆线本身可以认为是没有额外延迟的，然后指令类型解码是一个组合逻辑，仍然具有较大延迟。因此我们选择把指令类型在 ID 中解码后，后面的直接流水下去，而几乎没有代价的拆字段就分散在每个流水级中，这样可以大幅减少流水寄存器的数量。
+- 我们没有设计单独的寄存器写使能信号 `reg_we`。这是因为根据 MIPS 的设计，对 $0$ 号寄存器的写入是无效的。我们完全可以用 `reg_addr = 0` 来表达不写入的语义。这种写法在处理上更加统一，减少无效信息，也更方便后续的转发实现。
+
+整体示意图如下：
+
+:::figure[五级流水线概览]{#p5-pipeline-overview}
+
+:::include[figures/p5-pipeline-overview.md]
+
+:::
+
+### 转发与阻塞
+
+首先考虑转发。CO 实验的要求是*尽力转发*，也就是说，任何寄存器写入值一旦被产出，就要把它往前面所有需要的流水级转发。
+
+会产出写入信号的流水级有且仅有 EX 和 MEM，因此我们需要从 EX/MEM 和 MEM/WB 流水寄存器引出几条数据通路前递到 ID、EX、MEM 级。为了方便处理转发，我们可以定义下面的宏：
+
+```verilog
+`define FORWARD(r, r_data_raw, r_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2) \
+    wire [31:0] r_data = (fwd_addr1 == r && fwd_addr1 != 0) ? fwd_data1 : \
+                         (fwd_addr2 == r && fwd_addr2 != 0) ? fwd_data2 : r_data_raw;
+```
+
+这里 `r` 代表要处理的寄存器编号，`r_data_raw` 表示当前读出来的 `r` 的值，`r_data` 表示处理转发之后真实值要放到哪个变量，`fwd_addrN`, `fwd_dataN` 表示后面流水级传递过来的信号，其中 1 比 2 优先级更高（更靠后的指令会覆盖更靠前的指令）。
+
+这个宏的使用类似于：
+
+```verilog
+`FORWARD(rs, rs_data_raw, rs_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+`FORWARD(rt, rt_data_raw, rt_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+```
+
+接下来考虑阻塞的控制。流水线中处理数据冒险的方法一般是使用 **AT 法**。对于某个寄存器 $r$，它具有两个值：
+
+- $T_{\mathrm{new}}(r)$：还有多少个周期后，寄存器 $r$ 要写入的值被产出；
+- $T_{\mathrm{use}}(r)$：还有多少个周期后，寄存器 $r$ 的值要被使用。
+
+如果 $T_{\mathrm{use}} \ge T_{\mathrm{new}}$，那么我们的充分转发设计会保证指令流水到相应阶段的时候一定能够获取到最新的值。反之，这个指令就必须阻塞。
+
+传统的写法一般需要列出一对 $T_{\mathrm{use}}$ 和 $T_{\mathrm{new}}$ 表，然后手动分类讨论。为了解耦合，我们可以直接在 ID 中维护一整套 $T_{\mathrm{new}}$ 计数器：
+
+```verilog
+reg [1:0] tnew[0:31];
+reg [1:0] tnew_nxt[0:31];
+```
+
+其中，`tnew` 表示每个寄存器当前的 $T_{\mathrm{new}}$ 值，`tnew_nxt` 表示下一个周期 `tnew` 需要更新成什么值，默认值设置为 $\max\{0, T_{\mathrm{new}} - 1\}$。这里虽然 `tnew_nxt` 声明为 `reg`，但实际上它的值只由组合逻辑判断，不会产生额外锁存器。同时，`tnew` 的每个计数器只需要 $2$ 位，而且操作都是很简单的 $-1$ 和覆盖，估算一下可以发现延迟远远低于 ALU 中的 $32$ 位运算，因此即使考虑综合，这个计数器阵列也不会成为时钟周期的瓶颈。
+
+我们再定义一个组合逻辑变量
+
+```verilog
+reg stall;
+```
+
+表示本周期是否需要阻塞，初始值设置为 $0$。再定义另外两个辅助宏：
+
+```verilog
+`define REQUIRES_REG(r, k) stall = stall | (r != 0 && tnew[r] > k)
+`define MODIFIES_REG(r, k) tnew_nxt[r] = k
+```
+
+然后，我们就可以用声明式的方式使用这两个宏了：`REQUIRES_REG(r, k)` 表示当前这个指令需要在 `k` 个周期后使用寄存器 `r`；而 `MODIFIES_REG(r, k)` 表示当前这个指令会修改寄存器 `r`，且在 `k` 个周期后写入值才会产出。
+
+我们处理阻塞的机制其实有点像一个自旋锁，因此我也比较喜欢把这里的阻塞处理直接称为加（读 / 写）锁。
+
+至此，我们完成了转发与阻塞的解耦和抽象。不同的指令实现没有本质的区别，底层的设计都可以完美适配。加指令的过程中，不需要修改底层通路，只需要把接口填好即可。包括曾经毁灭了 BUAA 学子爱情的著名的 `jal` 转发在这里也不是什么需要额外考虑的事情。
+
+下面我们先给出整体框架的 Verilog 代码实现。
+
+### 通用宏定义
+
+首先将前面介绍的解码、转发与常用宏定义整理进 `defines.vh`，这里先只保留框架所需的宏和 `NOP` 指令编号，后续每加一条指令再往里补充：
+
+```verilog
+`ifndef _DEFINES_VH_
+`define _DEFINES_VH_
+
+`define ALU_ADD  4'h0
+`define ALU_SUB  4'h1
+`define ALU_OR   4'h2
+`define ALU_AND  4'h3
+`define ALU_SLT  4'h4
+`define ALU_SLTU 4'h5
+
+`define INSTR_NOP 8'h00
+// add new instruction IDs here
+
+`define INSTR_DECODE(INSTR) \
+    wire [5:0] opcode = INSTR[31:26]; \
+    wire [4:0] rs = INSTR[25:21]; \
+    wire [4:0] rt = INSTR[20:16]; \
+    wire [4:0] rd = INSTR[15:11]; \
+    wire [4:0] shamt = INSTR[10:6]; \
+    wire [5:0] funct = INSTR[5:0]; \
+    wire [15:0] imm = INSTR[15:0]; \
+    wire [25:0] jmm = INSTR[25:0]; \
+    wire [31:0] imm_sign_ext = {{16{imm[15]}}, imm}; \
+    wire [31:0] imm_zero_ext = {{16{1'b0}}, imm};
+
+`define FORWARD(r, r_data_raw, r_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2) \
+    wire [31:0] r_data = (fwd_addr1 == r && fwd_addr1 != 0) ? fwd_data1 : \
+                         (fwd_addr2 == r && fwd_addr2 != 0) ? fwd_data2 : r_data_raw;
+
+`endif
+```
+
+### IF 级实现
+
+IF 级内部包含 `IFU` 以及 `IF/ID` 流水寄存器。当 `stall` 有效时，保持 `pc` 和 `IF/ID` 寄存器不变：
+
+```verilog
+module IFU(
+    input clk,
+    input reset,
+    input en,
+    input we,
+    input [31:0] wd,
+    output reg [31:0] pc,
+    output [31:0] instr
+    );
+
+    reg [31:0] mem[0:4095];
+
+    assign instr = mem[pc[13:2]];
+
+    initial $readmemh("code.txt", mem);
+
+    always @(posedge clk) begin
+        if (reset) begin
+            pc <= 32'h00003000;
+        end else if (en) begin
+            if (we) begin
+                pc <= wd;
+            end else begin
+                pc <= pc + 32'h00000004;
+            end
+        end
+    end
+endmodule
+```
+
+```verilog
+`include "defines.vh"
+
+module A_IF(
+    input clk,
+    input reset,
+    input pc_we,
+    input [31:0] pc_wd,
+    input stall,
+
+    output reg [31:0] instr_out,
+    output reg [31:0] pc_out
+    );
+
+    wire [31:0] pc;
+    wire [31:0] instr;
+
+    IFU ifu(
+        .clk(clk),
+        .reset(reset),
+        .en(!stall),
+        .we(pc_we),
+        .wd(pc_wd),
+        .pc(pc),
+        .instr(instr)
+    );
+
+    always @(posedge clk) begin
+        if (reset) begin
+            instr_out <= 0;
+            pc_out <= 0;
+        end else if (!stall) begin
+            instr_out <= instr;
+            pc_out <= pc;
+        end
+    end
+endmodule
+```
+
+### ID 级实现
+
+ID 级包含 `GRF`、指令译码、转发、分支跳转与基于 `tnew` 的阻塞控制，以及 `ID/EX` 流水寄存器。由于我们在 ID 级外层通过 `FORWARD` 已经处理了来自 `EX/MEM` 和 `MEM/WB` 的转发，这里的 `GRF` 不需要内部转发：
+
+```verilog
+module GRF(
+    input clk,
+    input reset,
+    input [31:0] pc,
+    input [4:0] rs,
+    input [4:0] rt,
+    input [4:0] rd,
+    input [31:0] wd,
+    output [31:0] rs_data,
+    output [31:0] rt_data
+    );
+
+    reg [31:0] gpr[0:31];
+    integer i;
+
+    assign rs_data = gpr[rs];
+    assign rt_data = gpr[rt];
+
+    always @(posedge clk) begin
+        if (reset) begin
+            for (i = 0; i < 32; i = i + 1) gpr[i] <= 0;
+        end else if (rd != 0) begin
+            gpr[rd] <= wd;
+            $display("@%h: $%d <= %h", pc, rd, wd);
+        end
+    end
+endmodule
+```
+
+当 `stall` 为高电平时，`ID/EX` 流水寄存器需要插入一个空泡，并且 `tnew` 仅做自减：
+
+```verilog
+`include "defines.vh"
+
+module B_ID(
+    input clk,
+    input reset,
+    input [31:0] instr,
+    input [31:0] pc,
+
+    input [4:0] fwd_addr1,
+    input [31:0] fwd_data1,
+    input [4:0] fwd_addr2,
+    input [31:0] fwd_data2,
+
+    input [31:0] wb_pc,
+    input [4:0] wb_addr,
+    input [31:0] wb_wd,
+
+    output reg stall,
+    output reg [31:0] instr_out,
+    output reg [7:0] instr_id_out,
+    output reg [31:0] pc_out,
+    output reg [31:0] rs_data_out,
+    output reg [31:0] rt_data_out,
+    output reg pc_we,
+    output reg [31:0] pc_wd
+    );
+
+    `INSTR_DECODE(instr)
+    wire [31:0] rs_data_raw;
+    wire [31:0] rt_data_raw;
+    `FORWARD(rs, rs_data_raw, rs_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+    `FORWARD(rt, rt_data_raw, rt_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+    wire [31:0] pc4 = pc + 4;
+
+    reg [1:0] tnew[0:31];
+    reg [1:0] tnew_nxt[0:31];
+    reg [7:0] instr_id;
+
+    integer i, j;
+
+    GRF grf(
+        .clk(clk),
+        .reset(reset),
+        .pc(wb_pc),
+        .rs(rs),
+        .rt(rt),
+        .rd(wb_addr),
+        .wd(wb_wd),
+        .rs_data(rs_data_raw),
+        .rt_data(rt_data_raw)
+    );
+
+    always @(*) begin
+        instr_id = `INSTR_NOP;
+        case (opcode)
+            // add new instruction decode rule here
+        endcase
+    end
+
+`define REQUIRES_REG(r, k) stall = stall | (r != 0 && tnew[r] > k)
+`define MODIFIES_REG(r, k) tnew_nxt[r] = k
+`define DEC_CNT(c) ((c) == 0 ? 0 : (c) - 1)
+
+    always @(*) begin
+        pc_we = 0;
+        pc_wd = 0;
+        stall = 0;
+        for (i = 0; i < 32; i = i + 1) tnew_nxt[i] = `DEC_CNT(tnew[i]);
+        case (instr_id)
+            // add new instruction logic here
+            //   remember to `REQUIRES_REG
+            //   remember to `MODIFIES_REG
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            instr_out <= 0;
+            instr_id_out <= `INSTR_NOP;
+            pc_out <= 0;
+            rs_data_out <= 0;
+            rt_data_out <= 0;
+            for (j = 0; j < 32; j = j + 1) tnew[j] <= 0;
+        end else if (stall) begin
+            instr_out <= 0;
+            instr_id_out <= `INSTR_NOP;
+            pc_out <= pc;
+            rs_data_out <= 0;
+            rt_data_out <= 0;
+            for (j = 0; j < 32; j = j + 1) tnew[j] <= `DEC_CNT(tnew[j]);
+        end else begin
+            instr_out <= instr;
+            instr_id_out <= instr_id;
+            pc_out <= pc;
+            rs_data_out <= rs_data;
+            rt_data_out <= rt_data;
+            for (j = 0; j < 32; j = j + 1) tnew[j] <= tnew_nxt[j];
+        end
+    end
+endmodule
+```
+
+### EX 级实现
+
+EX 级内部包含 `ALU`、组合控制逻辑以及 `EX/MEM` 流水寄存器：
+
+```verilog
+`include "defines.vh"
+
+module ALU(
+    input [3:0] op,
+    input [31:0] a,
+    input [31:0] b,
+    output reg [31:0] res
+    );
+
+    always @(*) begin
+        res = 0;
+        case (op)
+            `ALU_ADD: res = a + b;
+            `ALU_SUB: res = a - b;
+            `ALU_OR: res = a | b;
+            `ALU_AND: res = a & b;
+            `ALU_SLT: res = ($signed(a) < $signed(b)) ? 1 : 0;
+            `ALU_SLTU: res = (a < b) ? 1 : 0;
+        endcase
+    end
+endmodule
+```
+
+```verilog
+`include "defines.vh"
+
+module C_EX(
+    input clk,
+    input reset,
+    input [31:0] instr,
+    input [7:0] instr_id,
+    input [31:0] pc,
+    input [31:0] rs_data_in,
+    input [31:0] rt_data_in,
+
+    input [4:0] fwd_addr1,
+    input [31:0] fwd_data1,
+    input [4:0] fwd_addr2,
+    input [31:0] fwd_data2,
+
+    output reg [31:0] instr_out,
+    output reg [7:0] instr_id_out,
+    output reg [31:0] pc_out,
+    output reg [4:0] reg_addr_out,
+    output reg [31:0] reg_wd_out,
+    output reg [31:0] rs_data_out,
+    output reg [31:0] rt_data_out,
+    output reg [31:0] alu_res_out
+    );
+
+    `INSTR_DECODE(instr)
+    `FORWARD(rs, rs_data_in, rs_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+    `FORWARD(rt, rt_data_in, rt_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+    wire [31:0] alu_res;
+
+    reg [3:0] alu_op;
+    reg [31:0] alu_a, alu_b;
+    reg [4:0] reg_addr;
+    reg [31:0] reg_wd;
+
+    ALU alu(
+        .op(alu_op),
+        .a(alu_a),
+        .b(alu_b),
+        .res(alu_res)
+    );
+
+    always @(*) begin
+        alu_op = 0;
+        alu_a = 0;
+        alu_b = 0;
+        reg_addr = 0;
+        reg_wd = 0;
+        case (instr_id)
+            // add new instruction logic here
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            instr_out <= 0;
+            instr_id_out <= `INSTR_NOP;
+            pc_out <= 0;
+            reg_addr_out <= 0;
+            reg_wd_out <= 0;
+            rs_data_out <= 0;
+            rt_data_out <= 0;
+            alu_res_out <= 0;
+        end else begin
+            instr_out <= instr;
+            instr_id_out <= instr_id;
+            pc_out <= pc;
+            reg_addr_out <= reg_addr;
+            reg_wd_out <= reg_wd;
+            rs_data_out <= rs_data;
+            rt_data_out <= rt_data;
+            alu_res_out <= alu_res;
+        end
+    end
+endmodule
+```
+
+### MEM 级实现
+
+MEM 级内部实例化数据存储器 `DM`，根据需要更新 `reg_addr`、`reg_wd`，并通过 `MEM/WB` 流水寄存器将 `pc`、`reg_addr`、`reg_wd` 传递到 WB 级：
+
+```verilog
+module DM(
+    input clk,
+    input reset,
+    input [31:0] pc,
+    input we,
+    input [31:0] addr,
+    input [31:0] wd,
+    output [31:0] data
+    );
+
+    reg [31:0] mem[0:3071];
+    integer i;
+
+    assign data = mem[addr[13:2]];
+
+    always @(posedge clk) begin
+        if (reset) begin
+            for (i = 0; i < 3072; i = i + 1) mem[i] <= 0;
+        end else if (we) begin
+            mem[addr[13:2]] <= wd;
+            $display("@%h: *%h <= %h", pc, addr, wd);
+        end
+    end
+endmodule
+```
+
+```verilog
+`include "defines.vh"
+
+module D_MEM(
+    input clk,
+    input reset,
+    input [31:0] instr,
+    input [7:0] instr_id,
+    input [31:0] pc,
+    input [4:0] reg_addr_in,
+    input [31:0] reg_wd_in,
+    input [31:0] rs_data_in,
+    input [31:0] rt_data_in,
+    input [31:0] alu_res_in,
+
+    input [4:0] fwd_addr1,
+    input [31:0] fwd_data1,
+    input [4:0] fwd_addr2,
+    input [31:0] fwd_data2,
+
+    output reg [31:0] pc_out,
+    output reg [4:0]  reg_addr_out,
+    output reg [31:0] reg_wd_out
+    );
+
+    `INSTR_DECODE(instr)
+    `FORWARD(rs, rs_data_in, rs_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+    `FORWARD(rt, rt_data_in, rt_data, fwd_addr1, fwd_data1, fwd_addr2, fwd_data2)
+
+    reg mem_we;
+    reg [31:0] mem_addr;
+    reg [31:0] mem_wd;
+    wire [31:0] mem_data;
+
+    reg [4:0] reg_addr;
+    reg [31:0] reg_wd;
+
+    DM dm(
+        .clk(clk),
+        .reset(reset),
+        .pc(pc),
+        .we(mem_we),
+        .addr(mem_addr),
+        .wd(mem_wd),
+        .data(mem_data)
+    );
+
+    always @(*) begin
+        mem_we = 0;
+        mem_addr = 0;
+        mem_wd = 0;
+        reg_addr = reg_addr_in;
+        reg_wd = reg_wd_in;
+        case (instr_id)
+            // add new instruction logic here
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            pc_out <= 0;
+            reg_addr_out <= 0;
+            reg_wd_out <= 0;
+        end else begin
+            pc_out <= pc;
+            reg_addr_out <= reg_addr;
+            reg_wd_out <= reg_wd;
+        end
+    end
+endmodule
+```
+
+### 顶层连接
+
+最后在 `mips` 模块中直接实例化四个流水级并连接各组转发与写回通路即可：
+
+```verilog
+module mips(
+    input clk,
+    input reset
+    );
+
+    wire [31:0] if_instr;
+    wire [31:0] if_pc;
+
+    wire id_stall;
+    wire [31:0] id_instr;
+    wire [7:0]  id_instr_id;
+    wire [31:0] id_pc;
+    wire [31:0] id_rs_data;
+    wire [31:0] id_rt_data;
+    wire id_pc_we;
+    wire [31:0] id_pc_wd;
+
+    wire [31:0] ex_instr;
+    wire [7:0]  ex_instr_id;
+    wire [31:0] ex_pc;
+    wire [4:0]  ex_reg_addr;
+    wire [31:0] ex_reg_wd;
+    wire [31:0] ex_rs_data;
+    wire [31:0] ex_rt_data;
+    wire [31:0] ex_alu_res;
+
+    wire [31:0] mem_pc;
+    wire [4:0]  mem_reg_addr;
+    wire [31:0] mem_reg_wd;
+
+    A_IF a_if(
+        .clk(clk),
+        .reset(reset),
+        .pc_we(id_pc_we),
+        .pc_wd(id_pc_wd),
+        .stall(id_stall),
+        .instr_out(if_instr),
+        .pc_out(if_pc)
+    );
+
+    B_ID b_id(
+        .clk(clk),
+        .reset(reset),
+        .instr(if_instr),
+        .pc(if_pc),
+        .fwd_addr1(ex_reg_addr),
+        .fwd_data1(ex_reg_wd),
+        .fwd_addr2(mem_reg_addr),
+        .fwd_data2(mem_reg_wd),
+        .wb_pc(mem_pc),
+        .wb_addr(mem_reg_addr),
+        .wb_wd(mem_reg_wd),
+        .stall(id_stall),
+        .instr_out(id_instr),
+        .instr_id_out(id_instr_id),
+        .pc_out(id_pc),
+        .rs_data_out(id_rs_data),
+        .rt_data_out(id_rt_data),
+        .pc_we(id_pc_we),
+        .pc_wd(id_pc_wd)
+    );
+
+    C_EX c_ex(
+        .clk(clk),
+        .reset(reset),
+        .instr(id_instr),
+        .instr_id(id_instr_id),
+        .pc(id_pc),
+        .rs_data_in(id_rs_data),
+        .rt_data_in(id_rt_data),
+        .fwd_addr1(ex_reg_addr),
+        .fwd_data1(ex_reg_wd),
+        .fwd_addr2(mem_reg_addr),
+        .fwd_data2(mem_reg_wd),
+        .instr_out(ex_instr),
+        .instr_id_out(ex_instr_id),
+        .pc_out(ex_pc),
+        .reg_addr_out(ex_reg_addr),
+        .reg_wd_out(ex_reg_wd),
+        .rs_data_out(ex_rs_data),
+        .rt_data_out(ex_rt_data),
+        .alu_res_out(ex_alu_res)
+    );
+
+    D_MEM d_mem(
+        .clk(clk),
+        .reset(reset),
+        .instr(ex_instr),
+        .instr_id(ex_instr_id),
+        .pc(ex_pc),
+        .reg_addr_in(ex_reg_addr),
+        .reg_wd_in(ex_reg_wd),
+        .rs_data_in(ex_rs_data),
+        .rt_data_in(ex_rt_data),
+        .alu_res_in(ex_alu_res),
+        .fwd_addr1(mem_reg_addr),
+        .fwd_data1(mem_reg_wd),
+        .fwd_addr2(5'b0),
+        .fwd_data2(32'b0),
+        .pc_out(mem_pc),
+        .reg_addr_out(mem_reg_addr),
+        .reg_wd_out(mem_reg_wd)
+    );
+endmodule
+```
+
+### 加指令
+
+P5 要求添加的指令为 `add`, `sub`, `ori`, `lw`, `sw`, `beq`, `lui`, `jal`, `jr`, `nop`。
+
+首先，在 `defines.vh` 中添加指令类型对应的编码：
+
+```verilog
+`define INSTR_NOP 8'h00
+`define INSTR_ADD 8'h01
+`define INSTR_SUB 8'h02
+`define INSTR_ORI 8'h03
+`define INSTR_LW  8'h04
+`define INSTR_SW  8'h05
+`define INSTR_LUI 8'h06
+`define INSTR_BEQ 8'h07
+`define INSTR_JAL 8'h08
+`define INSTR_JR  8'h09
+```
+
+然后在 ID 模块中，先添加指令类型解码的逻辑，这里使用两个 `case` 嵌套：
+
+```verilog
+case (opcode)
+    6'b000000: begin
+        case (funct)
+            6'b000000: instr_id = `INSTR_NOP;
+            6'b100000: instr_id = `INSTR_ADD;
+            6'b100010: instr_id = `INSTR_SUB;
+            6'b001000: instr_id = `INSTR_JR;
+        endcase
+    end
+    6'b001101: instr_id = `INSTR_ORI;
+    6'b100011: instr_id = `INSTR_LW;
+    6'b101011: instr_id = `INSTR_SW;
+    6'b001111: instr_id = `INSTR_LUI;
+    6'b000100: instr_id = `INSTR_BEQ;
+    6'b000011: instr_id = `INSTR_JAL;
+endcase
+```
+
+接下来处理锁。对于一般的算术逻辑，使用延迟和结果产出延迟都是 $+1$；对于跳转，因为使用了分支提前 + 延迟槽的设计，使用延迟是 $0$；对于 `lw`，产出延迟是 $+2$；对于 `sw`，使用延迟是 `+2`。依次使用 `REQUIRES_REG`, `MODIFIES_REG` 进行声明即可：
+
+```verilog
+case (instr_id)
+    `INSTR_ADD: begin
+        `REQUIRES_REG(rs, 1);
+        `REQUIRES_REG(rt, 1);
+        `MODIFIES_REG(rd, 1);
+    end
+    `INSTR_SUB: begin
+        `REQUIRES_REG(rs, 1);
+        `REQUIRES_REG(rt, 1);
+        `MODIFIES_REG(rd, 1);
+    end
+    `INSTR_ORI: begin
+        `REQUIRES_REG(rs, 1);
+        `MODIFIES_REG(rt, 1);
+    end
+    `INSTR_LW: begin
+        `REQUIRES_REG(rs, 1);
+        `MODIFIES_REG(rt, 2);
+    end
+    `INSTR_SW: begin
+        `REQUIRES_REG(rs, 1);
+        `REQUIRES_REG(rt, 2);
+    end
+    `INSTR_LUI: begin
+        `MODIFIES_REG(rt, 1);
+    end
+    `INSTR_BEQ: begin
+        `REQUIRES_REG(rs, 0);
+        `REQUIRES_REG(rt, 0);
+        pc_we = (rs_data == rt_data);
+        pc_wd = pc4 + (imm_sign_ext << 2);
+    end
+    `INSTR_JAL: begin
+        `MODIFIES_REG(31, 1);
+        pc_we = 1;
+        pc_wd = {pc4[31:28], jmm, 2'b00};
+    end
+    `INSTR_JR: begin
+        `REQUIRES_REG(rs, 0);
+        pc_we = 1;
+        pc_wd = rs_data;
+    end
+endcase
+```
+
+然后进入 EX 级。只需要根据不同的指令，对应地填写上 `alu_a`, `alu_b`, `reg_addr`, `reg_wd` 这些控制信号的组合逻辑即可：
+
+```verilog
+case (instr_id)
+    `INSTR_ADD: begin
+        alu_op = `ALU_ADD;
+        alu_a = rs_data;
+        alu_b = rt_data;
+        reg_addr = rd;
+        reg_wd = alu_res;
+    end
+    `INSTR_SUB: begin
+        alu_op = `ALU_SUB;
+        alu_a = rs_data;
+        alu_b = rt_data;
+        reg_addr = rd;
+        reg_wd = alu_res;
+    end
+    `INSTR_ORI: begin
+        alu_op = `ALU_OR;
+        alu_a = rs_data;
+        alu_b = imm_zero_ext;
+        reg_addr = rt;
+        reg_wd = alu_res;
+    end
+    `INSTR_LW, `INSTR_SW: begin
+        alu_op = `ALU_ADD;
+        alu_a = rs_data;
+        alu_b = imm_sign_ext;
+    end
+    `INSTR_LUI: begin
+        reg_addr = rt;
+        reg_wd = {imm, {16{1'b0}}};
+    end
+    `INSTR_JAL: begin
+        reg_addr = 31;
+        reg_wd = pc + 8;
+    end
+endcase
+```
+
+最后是 MEM 级，和 EX 级没有什么区别，也是根据指令语义，填上要读取的地址，再用读取出来的数据填上寄存器写回控制信号即可：
+
+```verilog
+case (instr_id)
+    `INSTR_LW: begin
+        mem_addr = alu_res_in;
+        reg_addr = rt;
+        reg_wd = mem_data;
+    end
+    `INSTR_SW: begin
+        mem_we = 1;
+        mem_addr = alu_res_in;
+        mem_wd = rt_data;
+    end
+endcase
+```
+
+### 加指令 Extra
+
+接下来我们看一下 2025 P5 T3 原题：
+
+> `lwdx`（I 型）
+>
+> 指令规格为 `opcode[5:0] || base[4:0] || idx[4:0] || offset[15:0]`。伪代码如下：
+>
+> ```
+> vaddr <- GPR[base] + signed_ext(offset)
+> paddr <- vaddr[31:2] || 00
+> memword <- Mem[paddr]
+> target <- (((vaddr[6:2] ^ memword[4:0]) & 0x1E) + idx) mod 32
+> GPR[target] <- memword
+> ```
+
+虽然很复杂，但是我们可以逐步拆解：
+
+- IF 级，不需要更改；
+- ID 级，没有跳转，只需要加读写锁即可。这里由于寄存器写入未知，我们可以直接给 $0 \sim 31$ 全部加上写入锁；
+- EX 级，计算 `vaddr`；
+- MEM 级，读出 `memword`，计算 `target`。
+
+然后只需要逐个实现各个流水级的功能即可。首先在 `defines.vh` 中补充指令编码：
+
+```verilog
+`define INSTR_LWDX 8'h0a
+```
+
+然后在 `B_ID` 中补充译码与读写锁声明：
+
+```verilog
+// 指令译码
+6'bxxxxxx: instr_id = `INSTR_LWDX;
+
+// 冒险控制
+`INSTR_LWDX: begin
+    `REQUIRES_REG(rs, 1);
+    for (i = 0; i < 32; i = i + 1) `MODIFIES_REG(i, 2);
+end
+```
+
+接着在 `C_EX` 中计算 `vaddr`：
+
+```verilog
+`INSTR_LWDX: begin
+    alu_op = `ALU_ADD;
+    alu_a = rs_data;
+    alu_b = imm_sign_ext;
+end
+```
+
+最后在 `D_MEM` 中完成字对齐访存、计算 `target`（$5$ 位截断即自动实现 $\bmod\ 32$）并更新写回信号：
+
+```verilog
+`INSTR_LWDX: begin
+    mem_addr = {alu_res_in[31:2], 2'b00};
+    reg_addr = ((alu_res_in[6:2] ^ mem_data[4:0]) & 5'h1e) + rt;
+    reg_wd = mem_data;
+end
+```
+
+然后，如果你在场上这样提交一份代码，你会获得一个测试点 TLE 的结果。
+
+如何加速呢？答案是需要减少阻塞。仔细观察，`0x1E` 其实就是 `0b11110`，分析发现，最后 `target` 的奇偶性一定是和 `idx` 相同的。因此在 ID 级只需要给同奇偶性位置加写入锁。
+
+```verilog
+`INSTR_LWDX: begin
+    `REQUIRES_REG(rs, 1);
+    for (i = rt & 1; i < 32; i = i + 2) `MODIFIES_REG(i, 2);
+end
+```
+
+至此，恭喜你通关 P5。

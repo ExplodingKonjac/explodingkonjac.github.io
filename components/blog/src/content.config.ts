@@ -4,7 +4,7 @@ import { postSchema } from './lib/post-schema';
 
 const posts = defineCollection({
   loader: glob({
-    pattern: '**/[^_]*.md',
+    pattern: '**/index.md',
     base: './content/posts',
     generateId: ({ entry, data }) =>
       typeof data.slug === 'string'
