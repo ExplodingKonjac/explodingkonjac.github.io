@@ -1,6 +1,6 @@
 ---
 title: ♿ 北航计组实验轮椅教程 ♿
-description: 【未完待续】面向北航计算机组成原理实验的轮椅教程，以抽象封装与 DRY 为核心思想，从 P3 单周期到 P7 流水线与异常处理，手把手带你拿下计组实验理论值。
+description: 面向北航计算机组成原理实验的轮椅教程，以抽象封装与 DRY 为核心思想，从 P3 单周期到 P7 流水线与异常处理，手把手带你拿下计组实验理论值。
 pubDate: 2026-12-08
 tags: [co, computer-organization, logisim, verilog]
 draft: false
@@ -1185,7 +1185,7 @@ module D_MEM(
     input [31:0] fwd_data2,
 
     output reg [31:0] pc_out,
-    output reg [4:0]  reg_addr_out,
+    output reg [4:0] reg_addr_out,
     output reg [31:0] reg_wd_out
     );
 
@@ -1251,7 +1251,7 @@ module mips(
 
     wire id_stall;
     wire [31:0] id_instr;
-    wire [7:0]  id_instr_id;
+    wire [7:0] id_instr_id;
     wire [31:0] id_pc;
     wire [31:0] id_rs_data;
     wire [31:0] id_rt_data;
@@ -1259,16 +1259,16 @@ module mips(
     wire [31:0] id_pc_wd;
 
     wire [31:0] ex_instr;
-    wire [7:0]  ex_instr_id;
+    wire [7:0] ex_instr_id;
     wire [31:0] ex_pc;
-    wire [4:0]  ex_reg_addr;
+    wire [4:0] ex_reg_addr;
     wire [31:0] ex_reg_wd;
     wire [31:0] ex_rs_data;
     wire [31:0] ex_rt_data;
     wire [31:0] ex_alu_res;
 
     wire [31:0] mem_pc;
-    wire [4:0]  mem_reg_addr;
+    wire [4:0] mem_reg_addr;
     wire [31:0] mem_reg_wd;
 
     A_IF a_if(
@@ -1567,3 +1567,626 @@ end
 ```
 
 至此，恭喜你通关 P5。
+
+## P6
+
+P6 的主要内容是添加了乘除法模块 MDU 和 `hi`, `lo` 寄存器。和其它模块不同的是，乘除法模块运算是多周期的。
+
+### 指令流水模型
+
+我们先从宏观的视角上考虑一下流水线如何处理乘除法。一个比较好的设计是，乘除指令在发出的时候正常流水不阻塞，对乘除模块发送一个开始信号脉冲就离开，而需要使用到 `hi`, `lo` 的指令则阻塞等待乘除模块就绪。这种设计的好处是，MDU 只需要处理更简单的单周期脉冲，更方便实现新指令直接覆盖 MDU 状态的功能，以及不需要在 EX 阶段添加新的阻塞相关逻辑。阻塞部分，我们只需要从 MDU 中引出一个 `busy` 信号，连接到 ID 阶段，利用 `busy` 信号在 ID 阶段再写一个 `REQUIRES_HILO` 宏，就可以以几乎和之前一模一样的模式来处理所有阻塞了。
+
+### MULDIV 模块
+
+~~由于选手太几把菜了，~~ 计组实验并不要求实现真正的多周期迭代乘法器，你只需要使用 Verilog 的默认乘除运算符，然后模拟多周期延迟即可。
+
+```verilog
+`include "defines.vh"
+
+module MDU(
+    input clk,
+    input reset,
+    input start,
+    input [3:0] op,
+    input [31:0] a,
+    input [31:0] b,
+    output busy,
+    output done,
+    output reg [31:0] hi,
+    output reg [31:0] lo
+    );
+
+    localparam MUL_LATENCY = 5;
+    localparam DIV_LATENCY = 10;
+
+    reg [4:0] time_remain;
+
+    assign busy = (time_remain != 0) || start;
+    assign done = (time_remain == 1);
+
+    always @(posedge clk) begin
+        if (reset) begin
+            time_remain <= 0;
+            hi <= 0;
+            lo <= 0;
+        end else if (start) begin
+            case (op)
+                `ALU_MUL: begin
+                    {hi, lo} <= $signed(a) * $signed(b);
+                    time_remain <= MUL_LATENCY;
+                end
+                `ALU_MULU: begin
+                    {hi, lo} <= a * b;
+                    time_remain <= MUL_LATENCY;
+                end
+                `ALU_DIV: begin
+                    hi <= $signed(a) % $signed(b);
+                    lo <= $signed(a) / $signed(b);
+                    time_remain <= DIV_LATENCY;
+                end
+                `ALU_DIVU: begin
+                    hi <= a % b;
+                    lo <= a / b;
+                    time_remain <= DIV_LATENCY;
+                end
+            endcase
+        end else if (time_remain != 0) begin
+            time_remain <= time_remain - 1;
+        end
+    end
+endmodule
+```
+
+其中，`done` 信号表示“在下一个上升沿运算结果将会准备好”。这个在 EX 阶段会用到。
+
+### EX 阶段的修改
+
+在 EX 阶段，需要实例化 MDU，添加两个 `hi`, `lo` 寄存器，并同时实现 `mfhi`, `mflo`, `mthi`, `mtlo` 的逻辑。
+
+修改部分如下：
+
+```verilog
+// 新增输出端口
+output mdu_busy
+
+// 新增内部信号
+wire [31:0] mdu_lo;
+wire [31:0] mdu_hi;
+wire mdu_done;
+reg mdu_start;
+reg hi_we;
+reg [31:0] hi_wd;
+reg lo_we;
+reg [31:0] lo_wd;
+reg [31:0] hi;
+reg [31:0] lo;
+
+MDU mdu(
+    .clk(clk),
+    .reset(reset),
+    .start(mdu_start),
+    .op(alu_op),
+    .a(alu_a),
+    .b(alu_b),
+    .busy(mdu_busy),
+    .done(mdu_done),
+    .lo(mdu_lo),
+    .hi(mdu_hi)
+);
+
+// always @(*) 中新增默认值
+mdu_start = 0;
+hi_we = 0;
+hi_wd = 0;
+lo_we = 0;
+lo_wd = 0;
+
+// case (instr_id) 中新增
+`INSTR_MULT: begin
+    alu_op = `ALU_MUL;
+    alu_a = rs_data;
+    alu_b = rt_data;
+    mdu_start = 1;
+end
+`INSTR_MULTU: begin
+    alu_op = `ALU_MULU;
+    alu_a = rs_data;
+    alu_b = rt_data;
+    mdu_start = 1;
+end
+`INSTR_DIV: begin
+    alu_op = `ALU_DIV;
+    alu_a = rs_data;
+    alu_b = rt_data;
+    mdu_start = 1;
+end
+`INSTR_DIVU: begin
+    alu_op = `ALU_DIVU;
+    alu_a = rs_data;
+    alu_b = rt_data;
+    mdu_start = 1;
+end
+`INSTR_MFHI: begin
+    reg_addr = rd;
+    reg_wd = hi;
+end
+`INSTR_MFLO: begin
+    reg_addr = rd;
+    reg_wd = lo;
+end
+`INSTR_MTHI: begin
+    hi_we = 1;
+    hi_wd = rs_data;
+end
+`INSTR_MTLO: begin
+    lo_we = 1;
+    lo_wd = rs_data;
+end
+
+// 新增 hi / lo 时序更新
+always @(posedge clk) begin
+    if (reset) begin
+        hi <= 0;
+        lo <= 0;
+    end else if (mdu_done && !mdu_start) begin
+        hi <= mdu_hi;
+        lo <= mdu_lo;
+    end else begin
+        if (hi_we) hi <= hi_wd;
+        if (lo_we) lo <= lo_wd;
+    end
+end
+```
+
+### ID 阶段的修改
+
+在 ID 阶段，增加一个宏 `REQUIRES_HILO`。什么指令需要加这个锁呢？其实就是那四个人工读取写入 `hi`, `lo` 的指令。读取自然不必多说。而修改因为是修改 `hi`, `lo` 之一，如果不阻塞等待，之后 MDU 一次性写入 `hi`, `lo` 的时候就会把修改的内容覆盖。至于乘除法指令，则根本不用阻塞，可以直接发起一个新的乘除运算进程，直接覆盖掉（可能的）正在进行的运算。
+
+修改部分如下：
+
+```verilog
+// 新增输入端口（顶层连接到 EX 级的 mdu_busy）
+input hilo_busy
+
+// 新增宏定义
+`define REQUIRES_HILO stall = stall | hilo_busy
+
+// case (funct) 中新增指令译码
+6'b011000: instr_id = `INSTR_MULT;
+6'b011001: instr_id = `INSTR_MULTU;
+6'b011010: instr_id = `INSTR_DIV;
+6'b011011: instr_id = `INSTR_DIVU;
+6'b010000: instr_id = `INSTR_MFHI;
+6'b010001: instr_id = `INSTR_MTHI;
+6'b010010: instr_id = `INSTR_MFLO;
+6'b010011: instr_id = `INSTR_MTLO;
+
+// case (instr_id) 中新增
+`INSTR_MULT: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_REG(rt, 1);
+end
+`INSTR_MULTU: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_REG(rt, 1);
+end
+`INSTR_DIV: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_REG(rt, 1);
+end
+`INSTR_DIVU: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_REG(rt, 1);
+end
+`INSTR_MFHI: begin
+    `MODIFIES_REG(rd, 1);
+    `REQUIRES_HILO;
+end
+`INSTR_MFLO: begin
+    `MODIFIES_REG(rd, 1);
+    `REQUIRES_HILO;
+end
+`INSTR_MTHI: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_HILO;
+end
+`INSTR_MTLO: begin
+    `REQUIRES_REG(rs, 1);
+    `REQUIRES_HILO;
+end
+```
+
+## P7
+
+P7 是异常和中断处理，最烦的一集。P7 要实现的功能主要分为几个部分：系统桥、异常码流水、协处理器 CP0 实现、`eret` 指令。
+
+### 系统桥与顶层封装
+
+P7 引入了外部定时器 `TC0`, `TC1` 和外部中断，同时把原来的五级流水线包进了一个独立的 `CPU` 模块里。`CPU` 对外只暴露一组统一的访存接口 `cpu_data_*`，再由系统桥 `Bridge` 根据地址范围把读写请求分发给 DM、定时器或中断响应接口。
+
+先在 `defines.vh` 里补上地址范围判断的宏：
+
+```verilog
+`define ADDR_IN_DM(a)    ((a) <= 32'h2fff)
+`define ADDR_IN_TC0(a)   ((a) >= 32'h7f00 && (a) <= 32'h7f0b)
+`define ADDR_IN_TC1(a)   ((a) >= 32'h7f10 && (a) <= 32'h7f1b)
+`define ADDR_IN_INT(a)   ((a) >= 32'h7f20 && (a) <= 32'h7f23)
+`define ADDR_IN_TC(a)    (`ADDR_IN_TC0(a) || `ADDR_IN_TC1(a))
+`define ADDR_IN_COUNT(a) ((a) == 32'h7f08 || (a) == 32'h7f18)
+```
+
+`Bridge` 本身就是一段纯组合逻辑的地址译码：
+
+```verilog
+module Bridge(
+    input [31:0] cpu_data_addr,
+    input [31:0] cpu_data_wdata,
+    input [3:0] cpu_data_byteen,
+    output reg [31:0] cpu_data_rdata,
+
+    output reg [31:0] m_data_addr,
+    output reg [31:0] m_data_wdata,
+    output reg [3:0] m_data_byteen,
+    input [31:0] m_data_rdata,
+
+    output reg [31:2] tc0_addr,
+    output reg tc0_we,
+    output reg [31:0] tc0_wdata,
+    input [31:0] tc0_rdata,
+
+    output reg [31:2] tc1_addr,
+    output reg tc1_we,
+    output reg [31:0] tc1_wdata,
+    input [31:0] tc1_rdata,
+
+    output reg [31:0] m_int_addr,
+    output reg [3:0] m_int_byteen
+    );
+
+    always @(*) begin
+        m_data_addr = cpu_data_addr;
+        m_data_wdata = cpu_data_wdata;
+        tc0_addr = cpu_data_addr[31:2];
+        tc0_wdata = cpu_data_wdata;
+        tc1_addr = cpu_data_addr[31:2];
+        tc1_wdata = cpu_data_wdata;
+        m_int_addr = cpu_data_addr;
+
+        m_data_byteen = 0;
+        tc0_we = 0;
+        tc1_we = 0;
+        m_int_byteen = 0;
+        cpu_data_rdata = 0;
+
+        if (cpu_data_addr >= 32'h00000000 && cpu_data_addr <= 32'h00002fff) begin
+            m_data_byteen = cpu_data_byteen;
+            cpu_data_rdata = m_data_rdata;
+        end
+        if (cpu_data_addr >= 32'h00007f00 && cpu_data_addr <= 32'h00007f0b) begin
+            tc0_we = |cpu_data_byteen;
+            cpu_data_rdata = tc0_rdata;
+        end
+        if (cpu_data_addr >= 32'h00007f10 && cpu_data_addr <= 32'h00007f1b) begin
+            tc1_we = |cpu_data_byteen;
+            cpu_data_rdata = tc1_rdata;
+        end
+        if (cpu_data_addr >= 32'h00007f20 && cpu_data_addr <= 32'h00007f23) begin
+            m_int_byteen = cpu_data_byteen;
+        end
+    end
+endmodule
+```
+
+顶层 `mips` 把 `CPU`、`TC0`、`TC1` 和 `Bridge` 拼起来，并把外部中断与两个定时器的中断信号合并为 6 位 `hw_int` 送入 `CPU`：
+
+```verilog
+module mips(
+    input clk,
+    input reset,
+    input interrupt,
+    output [31:0] macroscopic_pc,
+
+    output [31:0] i_inst_addr,
+    input [31:0] i_inst_rdata,
+
+    output [31:0] m_data_addr,
+    input [31:0] m_data_rdata,
+    output [31:0] m_data_wdata,
+    output [3:0] m_data_byteen,
+
+    output [31:0] m_int_addr,
+    output [3:0] m_int_byteen,
+
+    output [31:0] m_inst_addr,
+
+    output w_grf_we,
+    output [4:0] w_grf_addr,
+    output [31:0] w_grf_wdata,
+    output [31:0] w_inst_addr
+    );
+
+    wire [31:0] cpu_data_addr, cpu_data_rdata, cpu_data_wdata;
+    wire [3:0] cpu_data_byteen;
+    wire [31:2] tc0_addr, tc1_addr;
+    wire tc0_we, tc1_we;
+    wire [31:0] tc0_rdata, tc0_wdata, tc1_rdata, tc1_wdata;
+    wire tc0_irq, tc1_irq;
+    wire [5:0] hw_int = {3'b000, interrupt, tc1_irq, tc0_irq};
+
+    assign macroscopic_pc = m_inst_addr;
+
+    CPU cpu(
+        .clk(clk),
+        .reset(reset),
+        .hw_int(hw_int),
+        .i_inst_addr(i_inst_addr),
+        .i_inst_rdata(i_inst_rdata),
+        .m_data_addr(cpu_data_addr),
+        .m_data_rdata(cpu_data_rdata),
+        .m_data_wdata(cpu_data_wdata),
+        .m_data_byteen(cpu_data_byteen),
+        .m_inst_addr(m_inst_addr),
+        .w_grf_we(w_grf_we),
+        .w_grf_addr(w_grf_addr),
+        .w_grf_wdata(w_grf_wdata),
+        .w_inst_addr(w_inst_addr)
+    );
+    TC tc0(
+        .clk(clk),
+        .reset(reset),
+        .irq(tc0_irq),
+        .addr(tc0_addr),
+        .we(tc0_we),
+        .rdata(tc0_rdata),
+        .wdata(tc0_wdata)
+    );
+    TC tc1(
+        .clk(clk),
+        .reset(reset),
+        .irq(tc1_irq),
+        .addr(tc1_addr),
+        .we(tc1_we),
+        .rdata(tc1_rdata),
+        .wdata(tc1_wdata)
+    );
+    Bridge bridge(
+        .cpu_data_addr(cpu_data_addr),
+        .cpu_data_wdata(cpu_data_wdata),
+        .cpu_data_byteen(cpu_data_byteen),
+        .cpu_data_rdata(cpu_data_rdata),
+        .m_data_addr(m_data_addr),
+        .m_data_wdata(m_data_wdata),
+        .m_data_byteen(m_data_byteen),
+        .m_data_rdata(m_data_rdata),
+        .tc0_addr(tc0_addr),
+        .tc0_we(tc0_we),
+        .tc0_wdata(tc0_wdata),
+        .tc0_rdata(tc0_rdata),
+        .tc1_addr(tc1_addr),
+        .tc1_we(tc1_we),
+        .tc1_wdata(tc1_wdata),
+        .tc1_rdata(tc1_rdata),
+        .m_int_addr(m_int_addr),
+        .m_int_byteen(m_int_byteen)
+    );
+endmodule
+```
+
+### 异常码流水
+
+核心思路很简单：**异常跟着指令走**。给流水线增加两个随指令向后传递的信号：
+
+- `exc_code[4:0]`：当前指令最早触发的异常码；
+- `bd`：当前指令是否位于分支延迟槽内。
+
+同时，只要前面流水级已经触发了异常，或者本周期全局异常请求 `req` 生效，当前流水级就直接把 `case` 的分支视作 `INSTR_NOP`：这样既不会覆盖更早的异常码，也不会误产生访存或写寄存器的副作用。改法很简单，直接将 `case (instr_id)` 改为 ``case ((req || exc_code_in != `EXC_NONE) ? `INSTR_NOP : instr_id)`` 即可
+
+先在 `defines.vh` 中补充异常码和 P7 新增指令编码：
+
+```verilog
+`define INSTR_MFC0    8'h1D
+`define INSTR_MTC0    8'h1E
+`define INSTR_ERET    8'h1F
+`define INSTR_SYSCALL 8'h20
+`define INSTR_RI      8'hFF
+
+`define EXC_NONE    5'd0
+`define EXC_ADEL    5'd4
+`define EXC_ADES    5'd5
+`define EXC_SYSCALL 5'd8
+`define EXC_RI      5'd10
+`define EXC_OV      5'd12
+```
+
+各流水级需要增加的异常处理逻辑如下：
+
+- **IF 级**：`IFU` 收到 `req` 时将 `pc` 跳转到异常入口 `32'h00004180`；检查取指地址是否未字对齐或越界，是则清零 `instr_out` 并打上 `EXC_ADEL`；`reset || req` 时清空 IF/ID 流水寄存器。
+- **ID 级**：`instr_id` 的默认值从 `INSTR_NOP` 改为 `INSTR_RI`，命中则置 `exc_code = EXC_RI`；`INSTR_SYSCALL` 置 `exc_code = EXC_SYSCALL`；遇到分支或跳转指令时置 `is_branch = 1`，连回 IF 级的 `bd_in` 用于标记紧随其后的延迟槽指令。
+- **EX 级**：为 `ALU` 增加 `overflow` 输出，在 `add`、`sub`、`addi` 中溢出时置 `EXC_OV`，在 `lw`, `lh`, `lb` 与 `sw`, `sh`, `sb` 地址计算溢出时分别置 `EXC_ADEL` 和 `EXC_ADES`；`reset || req` 时清空 EX/MEM 流水寄存器。
+- **MEM 级**：检查访存地址的对齐性与合法性，非法时分别置 `EXC_ADEL` 或 `EXC_ADES`；并在组合逻辑末尾加上 `if (req || reset) m_data_byteen = 0;`，确保触发异常或中断的指令不会真正写入内存。
+
+```verilog
+// MEM 级地址合法性检查宏
+`define ADDR_VALID(is_word, is_store) \
+    (`ADDR_IN_DM(m_data_addr) || `ADDR_IN_INT(m_data_addr) || \
+    (`ADDR_IN_TC(m_data_addr) && (is_word) && !((is_store) && `ADDR_IN_COUNT(m_data_addr))))
+```
+
+```verilog
+// EX 级 ALU 溢出判断示例
+`ALU_ADD: begin
+    res = a + b;
+    overflow = (a[31] == b[31] && res[31] != a[31]);
+end
+`ALU_SUB: begin
+    res = a - b;
+    overflow = (a[31] != b[31] && res[31] != a[31]);
+end
+```
+
+### 协处理器 CP0 实现
+
+CP0 放在 MEM 级，这样它拿到的永远是最老的、即将提交的指令的 `pc`、`bd` 和 `exc_code`，同时整个流水线只需要一个统一的 `req` 信号来决定是否进入异常/中断处理程序。
+
+P7 中，只主要维护三个寄存器：$\mathrm{SR}$（$12$ 号）、$\mathrm{CAUSE}$（$13$ 号）、$\mathrm{EPC}$（$14$ 号）。其中中断与异常请求的条件为：
+
+```verilog
+wire int_req = regs[SR][0] && |(regs[SR][15:10] & hw_int);
+assign req   = !reset && !regs[SR][1] && (int_req || exc_code != `EXC_NONE);
+```
+
+这个很好理解，`int_req` 就是来自外部的中断信号经过掩码后的值，然后如果有外部中断或内部异常，并且当前不属于内核态，那么就会将 `req` 拉高。
+
+完整实现如下：
+
+```verilog
+`include "defines.vh"
+
+module CP0(
+    input clk,
+    input reset,
+    input we,
+    input [4:0] addr,
+    input [31:0] wd,
+    input [31:0] pc,
+    input bd,
+    input [4:0] exc_code,
+    input [5:0] hw_int,
+    input exl_clr,
+
+    output [31:0] data,
+    output [31:0] epc,
+    output req
+    );
+
+    localparam SR = 5'd12;
+    localparam CAUSE = 5'd13;
+    localparam EPC = 5'd14;
+
+    reg [31:0] regs[0:31];
+    reg [31:0] write_mask;
+    integer i;
+
+    wire int_req = regs[SR][0] && |(regs[SR][15:10] & hw_int);
+    assign data  = regs[addr];
+    assign epc   = regs[EPC];
+    assign req   = !reset && !regs[SR][1] && (int_req || exc_code != `EXC_NONE);
+
+    always @(*) begin
+        case (addr)
+            SR:      write_mask = 32'h0000FC03;
+            EPC:     write_mask = 32'hFFFFFFFF;
+            default: write_mask = 0;
+        endcase
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            for (i = 0; i < 32; i = i + 1) regs[i] <= 0;
+        end else begin
+            regs[CAUSE][15:10] <= hw_int;
+            if (req) begin
+                regs[SR][1] <= 1;
+                regs[CAUSE][31] <= bd;
+                regs[CAUSE][6:2] <= int_req ? 5'd0 : exc_code;
+                regs[EPC] <= bd ? pc - 4 : pc;
+            end else if (exl_clr) begin
+                regs[SR][1] <= 0;
+            end else if (we) begin
+                regs[addr] <= (regs[addr] & ~write_mask) | (wd & write_mask);
+            end
+        end
+    end
+endmodule
+```
+
+### `mfc0`、`mtc0` 与 `eret` 指令
+
+为了复用 ID 级现成的 `tnew` 计数器机制，不需要再为 CP0 另写一套冒险判断，只需要把 `tnew`、`tnew_nxt` 的数组范围从 `0:31` 扩到 `0:63`，用 `32 + r` 表示 CP0 的 `r` 号寄存器，再补两个宏即可：
+
+```verilog
+`define REQUIRES_CP0(r, k) stall = stall | (tnew[32 + (r)] > (k))
+`define MODIFIES_CP0(r, k) tnew_nxt[32 + (r)] = (k)
+```
+
+- `mfc0` 和 `mtc0`：在 MEM 级读写 CP0 寄存器；在 ID 级分别通过 `REQUIRES_CP0`、`MODIFIES_CP0` 声明依赖即可。
+- `eret`：在 ID 级等待 $\mathrm{EPC}$ 就绪，同时给 $\mathrm{SR}$ 加写锁，然后把 `pc` 跳转到 `epc_in`，并拉高 `flush_ds` 清空已经被取进延迟槽的指令；在 MEM 级拉高 `exl_clr` 清除 $\mathrm{SR.EXL}$。
+
+ID 级修改部分如下：
+
+```verilog
+// case (opcode) 中新增 6'b010000（COP0）译码
+6'b010000: begin
+    if (rs == 5'b00000 && instr[10:0] == 0)
+        instr_id = `INSTR_MFC0;
+    else if (rs == 5'b00100 && instr[10:0] == 0)
+        instr_id = `INSTR_MTC0;
+    else if (instr == 32'h42000018)
+        instr_id = `INSTR_ERET;
+end
+
+// case (instr_id) 中新增
+`INSTR_MFC0: begin
+    `REQUIRES_CP0(rd, 2);
+    `MODIFIES_REG(rt, 2);
+end
+`INSTR_MTC0: begin
+    `REQUIRES_REG(rt, 2);
+    `MODIFIES_CP0(rd, 2);
+end
+`INSTR_ERET: begin
+    `REQUIRES_CP0(14, 0);
+    `MODIFIES_CP0(12, 2);
+    pc_we = 1;
+    pc_wd = epc_in;
+    flush_ds = 1;
+end
+```
+
+MEM 级修改部分如下：
+
+```verilog
+`INSTR_MFC0: begin
+    cp0_addr = rd;
+    reg_addr = rt;
+    reg_wd = cp0_data;
+end
+`INSTR_MTC0: begin
+    cp0_we = 1;
+    cp0_addr = rd;
+    cp0_wd = rt_data;
+end
+`INSTR_ERET: begin
+    exl_clr = 1;
+end
+```
+
+最后，`eret` 和 `beq`, `jal`, `jr` 有一个关键区别：**`eret` 没有延迟槽**。当 `eret` 来到 ID 级时，紧跟在它后面的指令已经在 IF 级被取出来、正准备在下一个上升沿写入 `IF/ID` 流水寄存器了。因此，P7 还需要新增一个由 `B_ID` 输出、连回 `A_IF` 输入的控制信号 `flush_ds`：拉高时，让 IF 级在下一个上升沿把指令冲刷成空泡。
+
+在 IF 级的 `always @(posedge clk)` 中，处理 `flush_ds` 时还要注意两个细节：
+
+```verilog
+if (flush_ds) begin
+    instr_out <= 0;
+    pc_out <= pc_we ? pc_wd : pc;
+    exc_code_out <= `EXC_NONE;
+    bd_out <= pc_we ? 0 : bd_in;
+end
+```
+
+- `pc_out <= pc_we ? pc_wd : pc;`：因为 `eret` 同时拉高了 `pc_we = 1`，这里要把 IF/ID 的 `pc_out` 设为跳转目标 `pc_wd` 而不是当前取指的旧 `pc`。这样即使下一拍紧接着发生外部中断，保存下来的 $\text{EPC}$ 也是正确的返回地址。
+- `bd_out <= pc_we ? 0 : bd_in;`：`eret` 不会把后面的指令放进延迟槽，因此将 `bd_out` 清零。
+
+至此，恭喜你完整通关计组实验。如果你真的理解的本文，~~并且助教出题数据没有出锅~~，你应该同时也能完成计组理论值成就：即从来没有挂 P，每个 P 都是满分，并且都能卡在 $1\,\mathrm{h}$ 的最早离场时间离场。
+
+## 后记
+
+啊……后记应该讲点什么呢？不如来说点 fun fact 吧。
+
+- 笔者十分邪恶，将更新时间控制在了：P3 恰好位于软院 P3 上机之前，P7 恰好位于计院最后一周上机之后。
+- 其实笔者并没有严格达成计组理论值。在 P2 的时候调试 MIPS 一直卡到了 $90\,\mathrm{min}$ 才离场，在 P7 的时候因为一系列 sb 错误和（主要是）助教数据出锅，几乎快 $2\,\mathrm{h}$ 的时候才放弃治疗遗憾离场。（虽然最后数据修了也把我的实验满分还回来了的说）
+- P6、P7 其实是在最后一周上机结束后紧急追更的，因为笔者忙着 BCPC 的筹备工作，忘了连载这事儿了。
+- 你应该发现，最难的 P6、P7 反而讲的比前面都要简略、快速。其实这是合理的：在实验的早期，我们花了大部分篇幅建立了我们的方法论，因此在之后的迭代升级中，反而更加顺利，只需要做一些增量工作即可，完全不需要推翻重来什么的，那自然可说的就少了。
+- 软院好像上机要用 Logisim 写 cache，但是笔者好像不怎么会用 Logisim 写 cache。所以至于 21 的同学，我祝他们一切顺利。
+- 喵喵喵。
+- 之后可能还会有 OS 轮椅教程喵（？）
