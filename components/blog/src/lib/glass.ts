@@ -3,6 +3,9 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const supportsRefraction =
   /(?:Chrome|Chromium|Edg)\//.test(navigator.userAgent) &&
   CSS.supports('backdrop-filter', 'url("#glass")');
+// Tiles in the same grid and both ends of a flight often share a lens.
+// Keep the encoded maps bounded even after long resizing/scrolling sessions.
+const maps = new Map<string, string>();
 const filters = new Map<
   HTMLElement,
   {
@@ -92,10 +95,10 @@ function displacement(
 
 export function refreshGlass(surface: HTMLElement) {
   if (!supportsRefraction || !surface.isConnected) return;
-  const rect = surface.getBoundingClientRect();
-  if (rect.width < 1 || rect.height < 1) return;
-  const width = Math.round(rect.width),
-    height = Math.round(rect.height);
+  // Transforms (press, lift) already stretch the rendered lens.
+  const width = surface.offsetWidth;
+  const height = surface.offsetHeight;
+  if (width < 1 || height < 1) return;
   const style = getComputedStyle(surface);
   const setting = (name: string, fallback: number) => {
     const value = parseFloat(style.getPropertyValue(name));
@@ -180,20 +183,38 @@ export function refreshGlass(surface: HTMLElement) {
     entry.frost.setAttribute('stdDeviation', String(additionalBlur));
   if (entry.lens.getAttribute('scale') !== String(strength))
     entry.lens.setAttribute('scale', String(strength));
+  // Blink needs explicit filter bounds for backdrop displacement. Leaving the
+  // image subregion implicit makes the map fill those bounds as they change.
+  sizeFilter(entry.filter, width, height);
   if (entry.key === key) return;
   entry.key = key;
-  entry.filter.setAttribute('width', String(width));
-  entry.filter.setAttribute('height', String(height));
-  entry.image.setAttribute('width', String(width));
-  entry.image.setAttribute('height', String(height));
-  entry.image.setAttribute(
-    'href',
-    displacement(width, height, radius, band, dock, ramp),
-  );
+  let map = maps.get(key);
+  if (!map) {
+    map = displacement(width, height, radius, band, dock, ramp);
+    if (maps.size >= 24) maps.delete(maps.keys().next().value!);
+    maps.set(key, map);
+  }
+  entry.image.setAttribute('href', map);
   surface.dataset.refractive = '';
 }
+function sizeFilter(filter: SVGFilterElement, width: number, height: number) {
+  if (filter.getAttribute('width') !== String(width))
+    filter.setAttribute('width', String(width));
+  if (filter.getAttribute('height') !== String(height))
+    filter.setAttribute('height', String(height));
+}
+
 const observer = new ResizeObserver((entries) => {
-  for (const entry of entries) refreshGlass(entry.target as HTMLElement);
+  for (const entry of entries) {
+    const surface = entry.target as HTMLElement;
+    // A reveal can stretch its full-size map. A shared card changes both
+    // dimensions, so its lens must match the new rim before the handoff.
+    const lens = filters.get(surface);
+    if (lens && surface.hasAttribute('data-nav-layer')) {
+      const { inlineSize, blockSize } = entry.borderBoxSize[0];
+      sizeFilter(lens.filter, Math.round(inlineSize), Math.round(blockSize));
+    } else refreshGlass(surface);
+  }
 });
 
 export function prepareGlass(root: ParentNode = document) {
@@ -207,7 +228,7 @@ export function prepareGlass(root: ParentNode = document) {
   root.querySelectorAll<HTMLElement>('.glass-surface').forEach((surface) => {
     if (supportsRefraction) {
       refreshGlass(surface);
-      observer.observe(surface);
+      observer.observe(surface, { box: 'border-box' });
     }
   });
 }

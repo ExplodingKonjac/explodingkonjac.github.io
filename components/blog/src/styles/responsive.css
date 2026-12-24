@@ -16,7 +16,7 @@
     display: none;
   }
   .toc-mobile {
-    display: block;
+    display: flow-root;
   }
   .toc-mobile summary {
     display: flex;
@@ -34,8 +34,11 @@
   .toc-mobile summary span[aria-hidden] {
     font-size: 20px;
     font-weight: 400;
+    transition: transform var(--disclosure-duration) var(--spring);
   }
-  .toc-mobile[open] summary span[aria-hidden] {
+  .toc-mobile[open]:not([data-disclosure-motion='closing'])
+    summary
+    span[aria-hidden] {
     transform: rotate(45deg);
   }
   .toc-mobile nav {

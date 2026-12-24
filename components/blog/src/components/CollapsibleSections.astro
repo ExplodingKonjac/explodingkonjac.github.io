@@ -1,15 +1,18 @@
 <script>
+  import { expand, reduced } from '../lib/motion';
+
   let dispose: (() => void) | undefined;
 
-  function initializeEnvironments() {
+  function initializeSections() {
     dispose?.();
     const controller = new AbortController();
     const { signal } = controller;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const cleanups: (() => void)[] = [];
 
     document
-      .querySelectorAll<HTMLDetailsElement>('.prose details.environment')
+      .querySelectorAll<HTMLDetailsElement>(
+        '.prose details.environment, .toc-mobile',
+      )
       .forEach((details) => {
         const summary = details.querySelector<HTMLElement>(':scope > summary');
         if (!summary) return;
@@ -24,7 +27,7 @@
           const previous = animation;
           animation = undefined;
           details.open = expanded;
-          delete details.dataset.environmentMotion;
+          delete details.dataset.disclosureMotion;
           summary.removeAttribute('aria-expanded');
           previous.cancel();
         };
@@ -32,10 +35,14 @@
         const targetHeight = () => {
           const style = getComputedStyle(details);
           const bottom = expanded ? details.lastElementChild! : summary;
+          const margin = expanded
+            ? parseFloat(getComputedStyle(bottom).marginBottom)
+            : 0;
           // Child geometry stays intrinsic while the enclosing box is animated.
           return (
             bottom.getBoundingClientRect().bottom -
             details.getBoundingClientRect().top +
+            margin +
             parseFloat(style.paddingBottom) +
             parseFloat(style.borderBottomWidth)
           );
@@ -48,9 +55,7 @@
             [{ height: `${start}px` }, { height: `${end}px` }],
             {
               duration,
-              easing: getComputedStyle(details)
-                .getPropertyValue('--ease')
-                .trim(),
+              easing: expanded ? expand : 'cubic-bezier(.37, 0, .33, 1)',
               fill: 'both',
             },
           );
@@ -79,18 +84,28 @@
             expanded = animation ? !expanded : !details.open;
             // Keep native content visible until the closing motion finishes.
             details.open = true;
-            details.dataset.environmentMotion = expanded
-              ? 'opening'
-              : 'closing';
+            details.dataset.disclosureMotion = expanded ? 'opening' : 'closing';
             summary.setAttribute('aria-expanded', String(expanded));
             const time = getComputedStyle(details)
-              .getPropertyValue('--environment-duration')
+              .getPropertyValue('--disclosure-duration')
               .trim();
             // Production CSS can shorten milliseconds to seconds.
             const duration =
               parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
-            deadline = performance.now() + duration;
-            move(start, targetHeight(), duration);
+            const end = targetHeight();
+            // Reversing after a small movement should take only a short return.
+            const remaining = animation
+              ? Math.min(
+                  1,
+                  Math.sqrt(
+                    Math.abs(end - start) /
+                      Math.max(1, Math.abs(destination - end)),
+                  ),
+                )
+              : 1;
+            const travel = Math.max(90, duration * remaining);
+            deadline = performance.now() + travel;
+            move(start, end, travel);
           },
           { signal },
         );
@@ -99,6 +114,7 @@
         // height mid-animation. Retarget from the live frame without a jump.
         const observer = new ResizeObserver(() => {
           if (!animation) return;
+          if (!details.offsetWidth) return finish();
           const end = targetHeight();
           if (Math.abs(end - destination) < 0.5) return;
           move(
@@ -122,6 +138,6 @@
   }
 
   document.addEventListener('astro:before-swap', () => dispose?.());
-  document.addEventListener('astro:page-load', initializeEnvironments);
-  initializeEnvironments();
+  document.addEventListener('astro:page-load', initializeSections);
+  initializeSections();
 </script>

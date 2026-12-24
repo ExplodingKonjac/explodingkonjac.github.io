@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import GlassSurface from '../../components/GlassSurface.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
 import ImageLightbox from '../../components/ImageLightbox.astro';
-import CollapsibleEnvironments from '../../components/CollapsibleEnvironments.astro';
+import CollapsibleSections from '../../components/CollapsibleSections.astro';
 import CodeBlocks from '../../components/CodeBlocks.astro';
 import { publishedPosts, tagUrl, formatDate } from '../../lib/posts';
 
@@ -75,7 +75,7 @@ const contents = headings.filter(
       </div>
     </div>
   </article>
-  <CollapsibleEnvironments />
+  <CollapsibleSections />
   <CodeBlocks />
   <ImageLightbox />
 </Base>

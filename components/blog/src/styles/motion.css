@@ -8,11 +8,6 @@
 html[data-motion] {
   scroll-behavior: auto;
 }
-html[data-motion] .post-card,
-html[data-motion] .tag-index a {
-  transform: none;
-  transition: none;
-}
 html[data-entering] [data-nav-layer] {
   visibility: hidden;
 }
@@ -56,5 +51,101 @@ html[data-entering] [data-nav-layer] {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A light first-paint settle. The router owns subsequent entrances. */
+  html:not([data-motion]) :is(.page-heading, .about-card) > .glass-surface {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      translate 400ms var(--spring),
+      scale 400ms var(--spring);
+  }
+  @starting-style {
+    html:not([data-motion]) :is(.page-heading, .about-card) > .glass-surface {
+      translate: 0 8px;
+      scale: 0.975 0.94;
+    }
+    html:not([data-motion]) .site-header > .glass-surface {
+      scale: 0.95 0.83;
+    }
+  }
+  /* Compress the material and glyphs, leaving the original hit areas intact. */
+  .icon-button > :is(svg, span),
+  .search-field > svg {
+    transition:
+      scale 320ms var(--spring),
+      rotate 320ms var(--spring);
+  }
+  .icon-button:active > :is(svg, span),
+  .tags a:active::before,
+  .about-links a:active::before,
+  [data-pill-ready]:has([data-pill-item]:active) > .selection-pill {
+    scale: 0.94 0.86;
+    transition-duration: 90ms;
+  }
+  .search-field:focus-within > svg {
+    scale: 1.08;
+    rotate: -10deg;
+  }
+  .search-field,
+  .search-submit {
+    transition:
+      background-color 180ms ease,
+      border-radius 300ms var(--spring);
+  }
+  .search-submit:active,
+  .search-field:focus-within {
+    border-radius: 26px;
+  }
+  .toc:has([data-disclosure-motion]) > .glass-surface {
+    scale: 1.018 1;
+    border-bottom-left-radius: 40px;
+    border-bottom-right-radius: 40px;
+  }
+  details:is(.environment, .toc-mobile) > :not(summary) {
+    transition: opacity 185ms var(--ease);
+  }
+  details[data-disclosure-motion='closing'] > :not(summary) {
+    opacity: 0;
+  }
+  @starting-style {
+    details[data-disclosure-motion='opening'] > :not(summary) {
+      opacity: 0;
+    }
+  }
+  html:not([data-motion])
+    :is(.post-card, .tag-index a):active
+    > .glass-surface {
+    scale: 0.986 0.958;
+    translate: 0 1px;
+    transition-duration: 100ms;
+  }
+}
+@media (forced-colors: active),
+  (prefers-contrast: more),
+  (prefers-reduced-transparency: reduce) {
+  .selection-pill::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  html:not([data-motion])
+    :is(.post-card, .tag-index a):hover:not(:active)
+    > .glass-surface {
+    translate: 0 -2px;
+    scale: 1.004 1.015;
+  }
+  .post-card:hover:not(:active) > .post-arrow {
+    translate: 3px -3px;
+  }
+  .tags a:hover:not(:active)::before,
+  .about-links a:hover:not(:active)::before {
+    scale: 1.035 1.09;
+  }
+  .icon-button:hover:not(:active) > :is(svg, span) {
+    scale: 1.09;
   }
 }

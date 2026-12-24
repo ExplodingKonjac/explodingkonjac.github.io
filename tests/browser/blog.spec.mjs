@@ -201,3 +201,237 @@ for (const width of [390, 1440]) {
     ).toHaveCount(0);
   });
 }
+
+test('a shared card flexes independently of its label and releases on reduced motion', async ({
+  page,
+}) => {
+  await page.goto('/blog/tags/');
+  await holdIncomingMotion(page);
+  const tile = page.locator('.tag-index a').nth(1);
+  const href = await tile.getAttribute('href');
+  await tile.click();
+  await expect(page).toHaveURL(href);
+  const flight = page.locator('.glass-flight');
+  await expect(flight).toBeVisible();
+  const rim = flight.locator('.glass-surface');
+  await page.evaluate(() => {
+    window.heldMotion.forEach((animation) => (animation.currentTime = 126));
+  });
+  const panel = await flight.boundingBox();
+  const glass = await rim.boundingBox();
+  expect(glass.y).toBeLessThan(panel.y - 8);
+  expect(glass.height).toBeGreaterThan(panel.height + 12);
+  await expect(rim).toHaveCSS('opacity', '1');
+  await expect(flight.locator('.glass-flight-label')).toHaveCSS(
+    'transform',
+    'none',
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await settled(page);
+  await expect(
+    page.locator('.glass-flight, [data-flight-target], .page-stage [inert]'),
+  ).toHaveCount(0);
+  await expect(page.locator('.footer-details')).toHaveAttribute('inert', '');
+  await expect(page.locator('.tag-heading h1')).toBeVisible();
+});
+
+test('a second route takes over an unfinished glass transition', async ({
+  page,
+}) => {
+  await page.goto('/blog/tags/');
+  await holdIncomingMotion(page);
+  await page.locator('.tag-index a').nth(1).click();
+  await expect(page.locator('.tag-heading')).toHaveAttribute('inert', '');
+  await page.evaluate(() => {
+    Element.prototype.animate = window.originalAnimate;
+    for (const animation of window.heldMotion) animation.currentTime = 130;
+  });
+  await page.locator('[data-nav=about]').click();
+  await expect(page).toHaveURL('/blog/about/');
+  await settled(page);
+  await expect(page.locator('.about-card h1')).toBeVisible();
+  await expect(
+    page.locator(
+      '.glass-flight, [data-flight-target], [data-nav-layer], .page-stage [inert], .site-footer[inert]',
+    ),
+  ).toHaveCount(0);
+  await expect(page.locator('.selection-pill')).toHaveCount(1);
+});
+
+test('late article growth below the fold cannot expose text past the live glass', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 920 });
+  await page.goto('/blog/');
+  await holdIncomingMotion(page);
+  await page.locator('[data-post-key="buaa-co-wheelchair"] .post-link').click();
+  const reading = page.locator('.reading-card');
+  await expect(reading).toHaveAttribute('inert', '');
+  const hit = await reading.evaluate((card) => {
+    const prose = card.querySelector('.prose');
+    const rim = card.querySelector('.glass-surface');
+    const { delay, duration } = window.heldMotion
+      .find((animation) => animation.effect.target === rim)
+      .effect.getTiming();
+    prose.style.paddingBottom = '400px';
+    for (const animation of window.heldMotion)
+      animation.currentTime = delay + duration * 0.18;
+    const surface = rim.getBoundingClientRect();
+    // Temporarily enable hit testing so the browser evaluates the actual clip.
+    card.inert = false;
+    const textAt = (y) =>
+      document.elementsFromPoint(innerWidth / 2, y).includes(prose);
+    const result = [textAt(surface.top + 35), textAt(surface.bottom + 10)];
+    card.inert = true;
+    return result;
+  });
+  expect(hit).toEqual([true, false]);
+  await finishHeldMotion(page);
+  await expect(reading.locator('.prose')).toHaveCSS('clip-path', 'none');
+});
+
+test('rendering offscreen code preserves the article layout', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 920 });
+  await page.goto('/blog/posts/buaa-co-wheelchair/');
+  const changes = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const blocks = [...document.querySelectorAll('.code-block pre')].filter(
+      (block) => block.getBoundingClientRect().top > innerHeight,
+    );
+    const heights = blocks.map((block) => block.getBoundingClientRect().height);
+    for (const block of blocks) {
+      block.style.contentVisibility = 'visible';
+      block.querySelector('code').style.contentVisibility = 'visible';
+    }
+    return blocks.map((block, i) =>
+      Math.abs(block.getBoundingClientRect().height - heights[i]),
+    );
+  });
+  expect(changes.length).toBeGreaterThan(0);
+  expect(Math.max(...changes)).toBeLessThan(1);
+});
+
+test('mobile contents can reverse mid-expansion and finish at the natural height', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/blog/posts/basic-programming-2026-special/');
+  const contents = page.locator('.toc-mobile');
+  const summary = contents.locator('summary');
+  const closed = await contents.boundingBox();
+  const [opening, reversed] = await contents.evaluate((details) => {
+    const trigger = details.querySelector('summary');
+    trigger.click();
+    const animation = details.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 65;
+    const from = details.getBoundingClientRect().height;
+    trigger.click();
+    return [from, details.getBoundingClientRect().height];
+  });
+  expect(opening).toBeGreaterThan(closed.height + 10);
+  expect(reversed).toBeCloseTo(opening, 0);
+  await expect(contents).not.toHaveAttribute('open');
+  expect((await contents.boundingBox()).height).toBeCloseTo(closed.height, 0);
+  await summary.press('Enter');
+  await expect(contents).toHaveAttribute('open', '');
+  await expect(contents).not.toHaveAttribute('data-disclosure-motion');
+  expect((await contents.boundingBox()).height).toBeGreaterThan(opening);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await summary.click();
+  await expect(contents).not.toHaveAttribute('open');
+  await expect(contents).not.toHaveAttribute('data-disclosure-motion');
+});
+
+test('a search interrupted by another query or route leaves only current results interactive', async ({
+  page,
+}) => {
+  await page.goto('/blog/search/');
+  const input = page.getByRole('searchbox');
+  await input.fill('Leafy-Splay');
+  const first = page.locator('[data-post-key="leafy-splay"]');
+  await expect(first).toBeVisible();
+  await input.evaluate((field) => {
+    for (const query of ['does-not-exist', 'Makefile']) {
+      field.value = query;
+      field.form.requestSubmit();
+    }
+  });
+  const last = page.locator('[data-post-key="how-to-build-cp-problems"]');
+  await expect(last).toBeVisible();
+  await expect(last).not.toHaveAttribute('inert');
+  await expect(first).toBeHidden();
+  await expect(page).toHaveURL('/blog/search/?q=Makefile');
+  await page.locator('.search-clear').click();
+  await page.locator('[data-nav=about]').click();
+  await expect(page).toHaveURL('/blog/about/');
+  await settled(page);
+  await expect(
+    page.locator('.site-footer[inert], .about-card[inert]'),
+  ).toHaveCount(0);
+  await expect(page.locator('[data-nav-layer], .glass-flight')).toHaveCount(0);
+});
+
+test('the traveling lens matches the destination before the card handoff', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'SVG backdrop refraction is enabled on Blink.',
+  );
+  await page.goto('/blog/tags/');
+  await holdIncomingMotion(page);
+  await page.locator('.tag-index a').nth(1).click();
+  await expect(page.locator('.tag-heading')).toBeAttached();
+  await page.evaluate(() => {
+    for (const animation of window.heldMotion)
+      animation.currentTime = animation.effect.getComputedTiming().endTime;
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const lens = (selector) => {
+          const node = document.querySelector(selector);
+          const id = node.style
+            .getPropertyValue('--refraction')
+            .match(/#[\w-]+/)?.[0];
+          return (
+            id && document.querySelector(id + ' feImage')?.getAttribute('href')
+          );
+        };
+        const moving = lens('.glass-flight .glass-surface');
+        return Boolean(
+          moving && moving === lens('.tag-heading .glass-surface'),
+        );
+      }),
+    )
+    .toBe(true);
+  await finishHeldMotion(page);
+  await expect(page.locator('.glass-flight')).toHaveCount(0);
+});
+
+test('closing an opening preview returns to the source image without a stray dialog', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/blog/posts/basic-programming-2026-special/');
+  const image = page.locator('.prose img').first();
+  await image.scrollIntoViewIfNeeded();
+  await image.press('Enter');
+  const dialog = page.locator('.image-lightbox');
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate((node) => {
+    for (const animation of node.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = 85;
+    }
+    node.click();
+  });
+  await expect(dialog).toBeHidden();
+  await expect(image).toBeFocused();
+  await expect(image).not.toHaveAttribute('data-lightbox-source');
+  await expect(dialog.locator('img')).not.toHaveAttribute('src');
+});

@@ -84,6 +84,7 @@
   font-size: 0.7em;
   text-decoration: none;
   opacity: 0.45;
+  transition: opacity 160ms ease;
 }
 .heading-anchor:hover,
 .heading-anchor:focus-visible {
@@ -189,7 +190,8 @@ html:has(.image-lightbox[open]) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
+  /* Reserve the copy button and bottom border before scripts hydrate. */
+  min-height: 45px;
   padding: 6px 12px 6px 18px;
   border-bottom: 1px solid var(--line);
   background: var(--inset);
@@ -224,18 +226,18 @@ html:has(.image-lightbox[open]) {
   height: 17px;
   transition:
     opacity 180ms var(--ease),
-    transform 180ms var(--ease);
+    transform 300ms var(--spring);
 }
 .code-copy[aria-busy='true'] {
   opacity: 0.6;
 }
 .code-copy .icon-copied {
   opacity: 0;
-  transform: scale(0.7);
+  transform: scale(0.6) rotate(-16deg);
 }
 [data-copy-state='copied'] .icon-copy {
   opacity: 0;
-  transform: scale(0.7);
+  transform: scale(0.6) rotate(-16deg);
 }
 [data-copy-state='copied'] .icon-copied {
   opacity: 1;
@@ -279,6 +281,13 @@ html:has(.image-lightbox[open]) {
 .code-block pre > code {
   display: block;
   flex: 1 0 auto;
+}
+@media screen {
+  /* The line number gutter keeps the full height (including blank lines)
+     while the browser defers layout of offscreen highlighted tokens. */
+  .defer-code .code-block pre > code {
+    content-visibility: auto;
+  }
 }
 .code-line-numbers {
   display: block;
@@ -374,7 +383,6 @@ html:has(.image-lightbox[open]) {
   font-size: 14px;
 }
 details.environment {
-  --environment-duration: 320ms;
   border-color: color-mix(in srgb, var(--environment-accent) 45%, transparent);
 }
 .environment-info {
@@ -389,11 +397,15 @@ details.environment {
 .environment-error {
   --environment-accent: var(--error);
 }
-.environment[data-environment-motion] {
+.environment,
+.toc-mobile {
+  --disclosure-duration: 340ms;
+}
+details[data-disclosure-motion] {
   overflow: clip;
 }
-.environment[data-environment-motion='closing'] {
-  --environment-duration: 240ms;
+details[data-disclosure-motion='closing'] {
+  --disclosure-duration: 240ms;
 }
 .environment > summary.environment-title {
   display: flex;
@@ -426,9 +438,9 @@ details.environment {
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--environment-duration) var(--ease);
+  transition: transform var(--disclosure-duration) var(--spring);
 }
-.environment[open]:not([data-environment-motion='closing'])
+.environment[open]:not([data-disclosure-motion='closing'])
   > summary.environment-title::after {
   transform: rotate(45deg);
 }
@@ -516,11 +528,15 @@ figcaption {
     color 180ms ease,
     border-color 180ms ease;
 }
+[data-theme-ready] :is(.toc, .post-card, .tag-index a) > .glass-surface {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    border-radius 340ms var(--spring),
+    scale 340ms var(--spring),
+    translate 340ms var(--spring);
+}
 @media (hover: hover) and (pointer: fine) {
-  .post-card:hover,
-  .tag-index a:hover {
-    transform: translateY(-2px);
-  }
   .post-card:hover .post-arrow,
   .tags a:hover,
   .about-links a:hover,
@@ -537,10 +553,6 @@ figcaption {
     border-top-color: var(--control-highlight);
     color: var(--ink);
   }
-}
-.post-card:active,
-.tag-index a:active {
-  transform: none;
 }
 .tags a:focus-visible::before,
 .about-links a:focus-visible::before,

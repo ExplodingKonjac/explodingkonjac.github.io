@@ -16,6 +16,8 @@
 </dialog>
 
 <script>
+  import { collapse, expand, reduced, settle as spring } from '../lib/motion';
+
   let dispose: (() => void) | undefined;
 
   function initializeLightbox() {
@@ -33,7 +35,6 @@
 
     const controller = new AbortController();
     const { signal } = controller;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let source: HTMLImageElement | undefined;
     let animations: Animation[] = [];
     let closing = false;
@@ -60,7 +61,11 @@
       // Capture the live frame before canceling an interrupted opening animation.
       const currentImage = getComputedStyle(preview).transform;
       const currentBackdrop = getComputedStyle(backdrop).clipPath;
-      const currentHint = getComputedStyle(hint).opacity;
+      const currentHint = {
+        opacity: getComputedStyle(hint).opacity,
+        transform: getComputedStyle(hint).transform,
+      };
+      const progress = animations[0]?.effect?.getComputedTiming().progress ?? 1;
       cancelMotion();
       if (!source || reduced.matches) return [];
 
@@ -71,16 +76,23 @@
 
       const thumbnail = `translate(${from.left - to.left}px, ${from.top - to.top}px)
         scale(${from.width / to.width}, ${from.height / to.height})`;
-      const covered = `inset(${from.top - bounds.top}px
-        ${bounds.right - from.right}px ${bounds.bottom - from.bottom}px
-        ${from.left - bounds.left}px round 14px)`;
-      const expanded = 'inset(0px 0px 0px 0px round 0px)';
+      // The glass opens out from the image with a soft advancing edge.
+      // Keep the photograph on a separate, aspect-preserving path.
+      const aperture = (fraction: number, radius: number) =>
+        `inset(${(from.top - bounds.top) * fraction}px
+          ${(bounds.right - from.right) * fraction}px
+          ${(bounds.bottom - from.bottom) * fraction}px
+          ${(from.left - bounds.left) * fraction}px round ${radius}px)`;
+      const covered = aperture(1, 14);
+      const expanded = aperture(0, 0);
       const options: KeyframeAnimationOptions = {
-        duration: opening ? 440 : 280,
-        easing: opening
-          ? getComputedStyle(dialog).getPropertyValue('--ease').trim()
-          : 'ease-in-out',
+        duration: opening ? 440 : 280 * Math.min(1, Math.max(0.35, progress)),
+        easing: opening ? expand : collapse,
         fill: 'both',
+      };
+      const tucked = {
+        opacity: 0,
+        transform: 'translateY(12px) scale(.88, .76)',
       };
       animations = [
         preview.animate(
@@ -88,20 +100,27 @@
             { transform: opening ? thumbnail : currentImage },
             { transform: opening ? 'none' : thumbnail },
           ],
-          options,
+          { ...options, easing: opening ? spring : collapse },
         ),
         backdrop.animate(
-          [
-            { clipPath: opening ? covered : currentBackdrop },
-            { clipPath: opening ? expanded : covered },
-          ],
+          opening
+            ? [
+                { clipPath: covered },
+                { clipPath: aperture(0.43, 58), offset: 0.57 },
+                { clipPath: expanded },
+              ]
+            : [{ clipPath: currentBackdrop }, { clipPath: covered }],
           options,
         ),
         hint.animate(
           opening
-            ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }]
-            : [{ opacity: currentHint }, { opacity: 0 }],
-          options,
+            ? [
+                tucked,
+                { ...tucked, offset: 0.4, easing: spring },
+                { opacity: 1, transform: 'none' },
+              ]
+            : [currentHint, tucked],
+          { ...options, easing: opening ? 'linear' : 'ease-out' },
         ),
       ];
       return animations.map((animation) => animation.finished.catch(() => {}));

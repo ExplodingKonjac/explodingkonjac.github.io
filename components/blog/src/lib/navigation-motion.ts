@@ -1,25 +1,23 @@
 import { prepareGlass } from './glass';
-
-export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+import { clamp, collapse, expand, reduced } from './motion';
 
 type Item = { kind: 'post' | 'tag'; key: string };
 type ContentFlight = {
-  source: HTMLElement;
   node: HTMLElement;
   selector: string;
   kind: 'title' | 'description' | 'tags';
 };
-export type Navigation = {
+export type CardMotion = {
+  animations: Animation[];
+  cards: Map<HTMLElement, boolean>;
+};
+export type Navigation = CardMotion & {
   mode: 'open' | 'close' | 'reveal';
   item?: Item;
   keyboard: boolean;
   traversal: boolean;
   hash: string;
-  animations: Animation[];
-  cards: Map<HTMLElement, boolean>;
   flight?: HTMLElement;
-  source?: HTMLElement;
   content: ContentFlight[];
   pageLoaded?: boolean;
   motionFinished?: boolean;
@@ -38,46 +36,24 @@ export function visible(card: HTMLElement) {
   return rect.top >= bottom + 8 && rect.bottom <= innerHeight && rect.width > 0;
 }
 export function layers(doc: Document) {
-  const result: HTMLElement[] = [];
   doc.querySelectorAll('.page-stage .glass').forEach((card) => {
     for (const child of card.children) {
       if (child instanceof HTMLElement) {
         child.dataset.navLayer = child.classList.contains('glass-surface')
           ? 'surface'
           : 'text';
-        result.push(child);
       }
     }
   });
-  return result;
 }
-export async function animate(
-  state: Navigation,
+export function animate(
+  state: CardMotion,
   element: HTMLElement,
   frames: Keyframe[],
   duration: number,
   delay = 0,
-  curve = frames.at(-1)?.opacity === 0 ? 'ease-in-out' : easing,
+  curve = frames.at(-1)?.opacity === 0 ? 'ease-in-out' : expand,
 ) {
-  if (element.closest('.glass-flight')) {
-    // Keep fixed typography inline. WebKit can skip position updates when the
-    // same effect redundantly animates an unchanged font size.
-    const fixedType = [
-      'fontSize',
-      'fontWeight',
-      'letterSpacing',
-      'lineHeight',
-    ].filter((property) =>
-      frames.every((frame) => frame[property] === frames[0][property]),
-    );
-    frames = frames.map((frame) =>
-      Object.fromEntries(
-        Object.entries(frame).filter(
-          ([property]) => !fixedType.includes(property),
-        ),
-      ),
-    );
-  }
   const animation = element.animate(frames, {
     duration: reduced.matches ? 0 : duration,
     delay: reduced.matches ? 0 : delay,
@@ -85,109 +61,158 @@ export async function animate(
     fill: 'both',
   });
   state.animations.push(animation);
-  await animation.finished.catch(() => {});
+}
+
+export function playCards(state: CardMotion) {
+  // DocumentTimeline can still point at the frame before a costly article
+  // layout. Start all new layers together now so that work cannot consume
+  // the first part of the animation. Earlier effects keep their final frame.
+  const start = performance.now();
+  return Promise.allSettled(
+    state.animations.map((animation) => {
+      if (animation.playState === 'running') animation.startTime = start;
+      return animation.finished;
+    }),
+  );
 }
 
 export function revealText(
-  state: Navigation,
+  state: CardMotion,
   element: HTMLElement,
   opening: boolean,
   duration: number,
   delay = 0,
   start = 0,
-  end = element.getBoundingClientRect().height,
+  end?: number,
 ) {
   const height = element.getBoundingClientRect().height;
-  const frame = (edge: number, visibility: string): Keyframe => ({
-    // Negative bottom insets release shadows/descenders after the edge passes.
-    clipPath: `inset(0px -24px ${height - edge}px -24px)`,
-    visibility,
-  });
-  const closed = frame(start, 'hidden');
-  const open = frame(end, 'visible');
-  return animate(
+  const bottom = end ?? height;
+  // Text drifts just behind the rim. Offset the clip by the same distance so
+  // the moving edge stays attached even on a paragraph that spans many screens.
+  const drift = Math.min(9, height / 4);
+  // Fonts and code controls below the fold can change the article's height
+  // mid-reveal. Measure its edge from the top, independent of that reflow.
+  const clip = (edge: number) => {
+    const inset = element.classList.contains('prose')
+      ? `calc(100% - ${edge}px)`
+      : `${height - edge}px`;
+    return `inset(0px -24px ${inset} -24px)`;
+  };
+  const closed: Keyframe = {
+    clipPath: clip(start - drift),
+    translate: `0 ${drift}px`,
+    opacity: 0,
+    visibility: 'hidden',
+  };
+  const open: Keyframe = {
+    clipPath: clip(bottom),
+    translate: '0 0',
+    opacity: 1,
+    visibility: 'visible',
+  };
+  const clear = clamp(
+    (Math.min(height, 90) - start) / Math.max(1, bottom - start),
+  );
+  const readable = { opacity: 1, offset: opening ? clear : 1 - clear };
+  animate(
     state,
     element,
-    opening ? [closed, open] : [open, closed],
+    opening ? [closed, readable, open] : [open, readable, closed],
     duration,
     delay,
-    opening ? easing : 'ease-in-out',
+    opening ? expand : collapse,
   );
 }
 
 export function revealCard(
-  state: Navigation,
+  state: CardMotion,
   card: HTMLElement,
   opening: boolean,
   delay = 0,
+  duration = opening ? 360 : 210,
 ) {
-  if (reduced.matches) return [];
+  if (reduced.matches) return;
+  const box = card.getBoundingClientRect();
+  if (!box.width || box.bottom <= 0 || box.top >= innerHeight) {
+    // Offscreen cards are immediately usable if the reader starts scrolling.
+    for (const child of card.children) child.removeAttribute('data-nav-layer');
+    return;
+  }
   if (!state.cards.has(card)) state.cards.set(card, card.inert);
   card.inert = true;
-  const box = card.getBoundingClientRect();
-  const inset = parseFloat(getComputedStyle(card).paddingBottom) || 0;
+  const style = getComputedStyle(card);
+  const inset = parseFloat(style.paddingBottom) || 0;
   const surface = card.querySelector<HTMLElement>(':scope > .glass-surface');
   // Keep the layout's full height for scroll restoration and stable neighboring
   // cards. Long articles unfold within the viewport; their offscreen remainder
   // is restored on handoff without a scroll-height jump.
-  const onScreen = box.bottom > 0 && box.top < innerHeight;
-  const start = onScreen ? Math.max(0, -box.top - 32) : 0;
-  const end = onScreen
-    ? Math.min(box.height, innerHeight - box.top + inset + 32)
-    : box.height;
-  const duration = onScreen ? (opening ? 360 : 260) : 0;
-  const jobs: Promise<unknown>[] = [];
-  if (
-    surface &&
-    surface !== state.source &&
-    !surface.hasAttribute('data-flight-target')
-  ) {
-    const closed = { height: `${start}px`, visibility: 'hidden' };
-    const open = { height: `${end}px`, visibility: 'visible' };
-    jobs.push(
-      animate(
-        state,
-        surface,
-        opening ? [closed, open] : [open, closed],
-        duration,
-        onScreen ? delay : 0,
-        opening ? easing : 'ease-in-out',
-      ),
+  const start = Math.max(0, -box.top - 32);
+  const end = Math.min(box.height, innerHeight - box.top + inset + 32);
+  if (surface && !surface.hasAttribute('data-flight-target')) {
+    surface.dataset.navLayer = 'surface';
+    // The soft lower lip fans out as the surface opens, then relaxes back
+    // into the card's real corners. Keep the layout box and text width fixed.
+    const radius = parseFloat(style.borderTopLeftRadius);
+    const lip = Math.min(box.width * 0.38, 174);
+    const closed = {
+      height: `${start}px`,
+      visibility: 'hidden',
+      borderRadius: `${lip / 2}px ${lip / 2}px ${lip}px ${lip}px / ${radius}px ${radius}px ${radius * 2}px ${radius * 2}px`,
+    };
+    const open = {
+      height: `${end}px`,
+      visibility: 'visible',
+      borderRadius: style.borderRadius,
+    };
+    const recoil = {
+      offset: opening ? 0.9 : 0.1,
+      borderRadius: `${radius}px ${radius}px ${radius * 0.8}px ${radius * 0.8}px`,
+    };
+    animate(
+      state,
+      surface,
+      opening ? [closed, recoil, open] : [open, recoil, closed],
+      duration,
+      delay,
+      opening ? expand : collapse,
     );
   }
-  for (const child of card.children) {
+  // The footer keeps its bottom row in a static positioning wrapper.
+  const children = card.classList.contains('site-footer')
+    ? card.querySelectorAll(
+        '.footer-title, .footer-copyright, :is(.footer-details, .footer-credit):not([aria-hidden="true"])',
+      )
+    : card.children;
+  for (const child of children) {
     if (
       !(child instanceof HTMLElement) ||
       child === surface ||
-      child.hasAttribute('data-flight-target') ||
-      state.content.some(({ source }) => child === source)
+      child.hasAttribute('data-flight-target')
     )
       continue;
     const top = child.getBoundingClientRect().top - box.top;
-    jobs.push(
-      revealText(
-        state,
-        child,
-        opening,
-        duration,
-        onScreen ? delay : 0,
-        start - top - inset,
-        end - top - inset,
-      ),
+    revealText(
+      state,
+      child,
+      opening,
+      duration,
+      delay,
+      start - top - inset,
+      end - top - inset,
     );
   }
-  return jobs;
 }
-export function clean(state: Navigation) {
+export function finishCards(state: CardMotion) {
   state.animations.forEach((animation) => animation.cancel());
   state.cards.forEach((inert, card) => {
     card.inert = inert;
+    card.querySelector('.glass-surface')?.removeAttribute('data-nav-layer');
   });
+}
+
+export function clean(state: Navigation) {
+  finishCards(state);
   state.flight?.remove();
-  state.source?.style.removeProperty('visibility');
-  state.content.forEach(({ source }) =>
-    source.style.removeProperty('visibility'),
-  );
   document
     .querySelectorAll<HTMLElement>('[data-nav-layer], [data-flight-target]')
     .forEach((element) => {

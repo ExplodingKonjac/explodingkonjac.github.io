@@ -75,7 +75,9 @@ The update date is the newest `updatedDate` or `pubDate` among published posts;
 drafts are excluded, and an empty blog displays "No posts yet".
 
 Expansion adds real document height and follows the new bottom, leaving a gap
-after the content. Width is capped at 620px. Scrolling up collapses the footer.
+after the content. The sides spread first, the upper corners soften and the
+details appear as space opens between the title and copyright. Width is capped
+at 620px. Scrolling up retraces the same path.
 End/Page Down expand it at the bottom; upward navigation keys and Escape collapse
 it. Nested scroll areas and form controls retain their own gestures. Reduced
 motion removes interpolation; without JavaScript, all footer text is visible in
@@ -142,13 +144,13 @@ and faint ambient shadow keep them consistent with the larger glass surfaces.
 Pressing a control softens the rim and adds a subtle inset shade without moving
 its hit target. Tag links retain 44px hit areas.
 
-The navbar uses one shared glass pill, which slides to the hovered or
-keyboard-focused item over 280ms and returns to the active link when interaction
-leaves the group. It keeps the same pill across routes and continuously aligns
-while docking or resizing. Reduced motion moves it immediately; without
-JavaScript, the active link keeps its static glass treatment. The header owns
-this behavior in `src/components/SiteHeader.astro`; `aria-current` identifies the
-active route.
+The navbar uses one shared glass pill. Hovering, keyboard focus or a tap starts
+a 304ms movement. The pill stretches along its path, becomes thinner and briefly
+compresses as it settles. A reversal starts at the current position and shape.
+`src/lib/selection-pill.ts` measures the live link bounds so the same pill stays
+aligned while docking or resizing. Leaving the group returns it to the active
+link, identified by `aria-current`. Reduced motion moves it immediately.
+Without JavaScript the active link keeps its static glass treatment.
 
 `src/lib/glass.ts` generates a rounded-rectangle displacement map for each
 surface. In Chromium, an SVG backdrop filter bends background pixels within an
@@ -158,8 +160,10 @@ The default ramp reaches full blur 64px inward, capped at half the shorter card
 dimension so small controls still have a frosted center. A single
 [composited backdrop](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/feComposite)
 blends the blur levels before refraction; the tint and border stay continuous.
-Foreground text is outside the filter. Maps follow resized cards and the navbar's
-changing corner radius, and filters are reclaimed after navigation.
+Foreground text is outside the filter. During vertical reveals the filter bounds
+follow the moving edge while the image stretches to fit. Cards changing both
+dimensions use a new map as they move so the last frame matches the destination.
+Matching surfaces reuse up to 24 recent maps. Filters are reclaimed after navigation.
 
 These tokens in `src/styles/foundation.css` control the optics independently of opacity:
 
@@ -187,25 +191,31 @@ colors use opaque materials. Authored figures are never recolored.
 
 Astro's ClientRouter owns fetching, history, URLs and scroll restoration. The
 wallpaper, navbar, optical filter definitions and temporary flight layer persist.
-Native bitmap view transitions are skipped: flattened snapshots and fading an
+Native bitmap view transitions are skipped because flattened snapshots and fading an
 ancestor of a backdrop filter can change the sampled background and cause a material
 pop. Instead, each live glass surface and each text layer animate independently.
 
-After the next document is ready, outgoing glass collapses vertically over 260ms
-before HTML is swapped. Content retracts from bottom to top with the closing edge.
-Incoming glass grows from zero height over 360ms, streaming its contents into view
-from top to bottom, with a small stagger between cards. Text keeps its natural size
-and line breaks; it is neither scaled nor rewritten character by character.
+After the next document is ready, outgoing glass collapses over 210ms before
+HTML is swapped. Content retracts from bottom to top with the closing edge.
+Incoming glass unfolds over 360ms with a small stagger between cards. The lower
+corners spread into a soft lip, draw in and relax. Text rises just behind that
+edge at its natural size and line breaks.
 Card layout space stays reserved so neighbors and scroll positions remain stable.
 For articles taller than the viewport, the visible portion unfolds first and the
-offscreen remainder is released at handoff. Neither opacity nor clipping is applied
-to a glass ancestor, so the backdrop stays live throughout the motion.
+offscreen remainder is released at handoff. The text clip follows the top edge
+even when fonts load below the fold. With overlay scrollbars, line numbers
+reserve each code block's height while offscreen syntax highlighting waits.
+Systems where scrollbars take up space lay out wide code blocks immediately.
+
 For a visible matching post, a live glass surface travels to the destination's
-geometry over 420ms, carrying its title, description, and tag pills. Single-line
-titles change typography directly; descriptions and wrapped titles blend between two fixed layouts
-along the same path, so line breaks do not jump while the card grows. The date
+geometry over 456ms, carrying its title, description, and tag pills. The chosen
+rim lifts as the other cards retract. Each edge stretches according to how far
+it travels, then recoils independently of the text. Single-line titles change
+typography directly. Descriptions and wrapped titles blend between two fixed
+layouts along the same path so line breaks do not jump. The date
 retracts and reveals at its different positions instead of crossing the title. The
-article metadata, body and ToC follow in sequence. This works
+article metadata, body and ToC follow. On narrow screens the ToC opens
+before the body, matching their vertical order. This works
 for Blog/wordmark links as well as browser history. Missing or clipped endpoints
 use the vertical reveal. Rapid navigation cancels and cleans up the previous sequence.
 No card ancestor animates opacity, and the material uses its final tint from its
@@ -217,9 +227,9 @@ Tag links retain separate hit areas, and modified clicks use normal browser
 navigation. Moving content copies are inert and hidden from assistive technology;
 keyboard focus moves to the real heading after the animation handoff.
 
-On Tags, a tile and its category header share a stable `data-tag-key`. Once the
-surrounding cards have collapsed, the selected glass moves upward and expands over
-420ms. Its label moves with it and changes font size, spacing, and line height
+On Tags, a tile and its category header share a stable `data-tag-key`. The
+selected glass follows the same 456ms motion as a post. Its label moves with
+it and changes font size, spacing, and line height
 directly, keeping the text sharp. The count retracts; the header description and
 post list enter as the panel settles. Returning to Tags reverses the transition
 and browser history restores focus to the originating tile. Labels that wrap
@@ -227,10 +237,10 @@ crossfade at their final typography to avoid line-break jumps. Keyboard focus
 waits for the real heading to replace the moving label; reduced motion skips the
 flight, and interrupted navigation removes all temporary layers.
 
-`src/components/SiteHeader.astro` maps the first 120px of scroll to a continuous dock progress.
-The floating panel widens to the viewport, reaches the top edge and straightens
-its corners without replacing the element or changing its blur or tint. Its top,
-left, and right rim highlights and refraction fade with the docking progress.
+`src/components/SiteHeader.astro` maps the first 120px of scroll to the docked state.
+The sides spread before the panel reaches the top edge. The lower corners
+straighten last. The top, left and right rim highlights and refraction fade
+with the docking progress.
 When fully docked, only the bottom edge refracts and starts the blur gradient;
 the top and sides remain fully frosted. Scrolling back restores the full floating
 outline and its surrounding gradient. Desktop
@@ -242,8 +252,16 @@ anchor offsets follow its actual dimensions.
 At the top, the panel aligns with the current page's centered content shell;
 its measurements are refreshed from the new shell after each Astro swap.
 
-Motion behavior lives in `src/lib/navigation.ts`; `src/styles/motion.css`
-contains its layer and visibility rules. Animation and reveal helpers live in
+Search results retract before the list reorders. Retained cards ease into place
+and new results unfold. A new query or navigation cancels the previous batch.
+The mobile ToC and collapsible environments can reverse from any point and
+adjust their destination if their contents resize. Image previews open from
+the thumbnail with a separately animated rounded backdrop. Closing early
+returns the image from its current position.
+
+`src/lib/motion.ts` defines the shared easing curves and reduced-motion preference.
+`src/lib/navigation.ts` coordinates route changes and `src/styles/motion.css`
+contains layer and visibility rules. Animation and reveal helpers live in
 `src/lib/navigation-motion.ts`, and shared-card flights in
 `src/lib/navigation-flight.ts`. RSS, external links, modified clicks,
 and no-JavaScript navigation retain ordinary browser behavior.

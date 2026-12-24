@@ -103,13 +103,7 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
 
 <script>
   import { blogUrl } from '../config/site.ts';
-  import {
-    loadSearchIndex,
-    setSearchStatus,
-    renderSearch,
-    prepareSearch,
-  } from '../lib/search-ui';
-  import { prepareGlass } from '../lib/glass';
+  import { prepareSearch, updateSearch } from '../lib/search-ui';
   let controller: AbortController | undefined;
   let currentRoot: HTMLElement | null = null;
   function initialize() {
@@ -127,8 +121,13 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
     const form = root.querySelector('form')!;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let composing = false;
-    const update = async (save = true) => {
+    let batch: AbortController | undefined;
+    const cancel = () => {
       clearTimeout(timer);
+      batch?.abort();
+    };
+    const update = (save = true) => {
+      cancel();
       const query = input.value;
       if (save) {
         const url = new URL(location.href);
@@ -136,26 +135,15 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
         else url.searchParams.delete('q');
         history.replaceState(history.state, '', url);
       }
-      renderSearch(root, query);
-      if (query.trim()) {
-        try {
-          await loadSearchIndex();
-        } catch {
-          if (!signal.aborted && input.value === query)
-            setSearchStatus(root, 'search.error');
-          return;
-        }
-      }
-      if (signal.aborted || !root.isConnected || input.value !== query) return;
-      renderSearch(root, query);
-      prepareGlass(root);
+      batch = new AbortController();
+      void updateSearch(root, query, batch.signal);
     };
     input.addEventListener(
       'input',
       (event) => {
         if (composing || (event as InputEvent).isComposing) return;
-        clearTimeout(timer);
-        timer = setTimeout(() => void update(), 100);
+        cancel();
+        timer = setTimeout(update, 100);
       },
       { signal },
     );
@@ -163,7 +151,7 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
       'compositionstart',
       () => {
         composing = true;
-        clearTimeout(timer);
+        cancel();
       },
       { signal },
     );
@@ -171,7 +159,7 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
       'compositionend',
       () => {
         composing = false;
-        void update();
+        update();
       },
       { signal },
     );
@@ -179,7 +167,7 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
       'submit',
       (event) => {
         event.preventDefault();
-        if (!composing) void update();
+        if (!composing) update();
       },
       { signal },
     );
@@ -188,7 +176,7 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
       (event) => {
         event.preventDefault();
         input.value = '';
-        void update();
+        update();
         input.focus();
       },
       { signal },
@@ -198,12 +186,13 @@ const posts = (await publishedPosts()).filter((post) => !post.data.draft);
       () => {
         if (location.pathname !== blogUrl('search')) return;
         prepareSearch(document, new URL(location.href));
-        void update(false);
+        update(false);
       },
       { signal },
     );
-    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-    void update(false);
+    document.addEventListener('astro:before-preparation', cancel, { signal });
+    signal.addEventListener('abort', cancel, { once: true });
+    update(false);
   }
   document.addEventListener('astro:page-load', initialize);
   initialize();

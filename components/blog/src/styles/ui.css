@@ -82,14 +82,16 @@ html[data-locale-pending] [data-i18n-placeholder] {
   font-weight: 650;
   line-height: 1;
 }
-.icon-sun {
-  display: none;
+.theme-toggle svg {
+  transition:
+    opacity 160ms ease,
+    scale 320ms var(--spring),
+    transform 360ms var(--spring);
 }
-[data-theme='dark'] .icon-sun {
-  display: block;
-}
+:root:not([data-theme='dark']) .icon-sun,
 [data-theme='dark'] .icon-moon {
-  display: none;
+  opacity: 0;
+  transform: rotate(-65deg) scale(0.45);
 }
 .page-stage {
   margin-top: 32px;
@@ -349,7 +351,6 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding: 30px 40px;
-  transition: transform 160ms var(--ease);
 }
 .post-date {
   display: flex;
@@ -403,7 +404,9 @@ h1 {
   font-size: 25px;
   font-weight: 400;
   color: var(--muted);
-  transition: color 160ms ease;
+  transition:
+    color 160ms ease,
+    translate 340ms var(--spring);
 }
 .post-card p {
   margin: 0;
@@ -464,7 +467,9 @@ h1 {
     background-color 180ms ease,
     border-color 180ms ease,
     color 180ms ease,
-    box-shadow 160ms ease;
+    box-shadow 160ms ease,
+    border-radius 300ms var(--spring),
+    scale 320ms var(--spring);
 }
 [data-pill-group] {
   position: relative;
@@ -482,6 +487,19 @@ h1 {
   pointer-events: none;
   -webkit-backdrop-filter: blur(4px) saturate(115%);
   backdrop-filter: blur(4px) saturate(115%);
+}
+/* The small highlight rides the advancing rim and disappears at rest. */
+.selection-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse at var(--leading-edge) 10%,
+    var(--control-highlight),
+    transparent 59%
+  );
+  opacity: var(--strain, 0);
 }
 [data-pill-ready]:has([data-pill-item]:active) > .selection-pill {
   border-top-color: var(--control-border);
@@ -512,7 +530,6 @@ h1 {
   font-size: 21px;
   letter-spacing: -0.5px;
   overflow-wrap: anywhere;
-  transition: transform 160ms var(--ease);
 }
 .tag-index .tag-count {
   display: grid;

@@ -124,6 +124,8 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
   import { themeStorageKey } from '../config/appearance';
   import type { TransitionBeforeSwapEvent } from 'astro:transitions/client';
   import { refreshGlass } from '../lib/glass';
+  import { clamp, reduced, settle, smooth } from '../lib/motion';
+  import { initializePill } from '../lib/selection-pill';
   type Theme = 'light' | 'dark';
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
   let preference: Theme | undefined;
@@ -189,11 +191,10 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
 
   const header = document.querySelector<HTMLElement>('.site-header')!;
   const surface = header.querySelector<HTMLElement>('.glass-surface')!;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let progress = Math.min(1, Math.max(0, scrollY / 120));
+  const dockProgress = () => smooth(clamp(scrollY / 120));
+  let progress = dockProgress();
   let frame = 0;
   let routeAnimation = 0;
-  const smooth = (t: number) => t * t * (3 - 2 * t);
 
   function paint(value: number) {
     progress = value;
@@ -210,7 +211,12 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
     const dockedHeight = parseFloat(
       style.getPropertyValue('--nav-docked-height'),
     );
-    const height = floatingHeight + (dockedHeight - floatingHeight) * value;
+    // The sides spread before the top sticks. The bottom corners let go last.
+    const bow = reduced.matches ? 0 : value * (1 - value);
+    const spread = value + 0.46 * bow;
+    const height =
+      floatingHeight + (dockedHeight - floatingHeight) * (value - 0.5 * bow);
+    const radius = mobile ? 22 : 28;
     const top =
       parseFloat(
         getComputedStyle(document.querySelector('.header-slot')!).top,
@@ -218,37 +224,59 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
     const width = document.documentElement.clientWidth;
     header.dataset.navReady = '';
     header.dataset.docked = value >= 0.999 ? 'true' : 'false';
-    header.style.left = `${bounds.left * (1 - value)}px`;
-    header.style.width = `${bounds.width + (width - bounds.width) * value}px`;
+    header.style.left = `${bounds.left * (1 - spread)}px`;
+    header.style.width = `${bounds.width + (width - bounds.width) * spread}px`;
     header.style.top = `${top * (1 - value)}px`;
     header.style.height = `${height}px`;
-    header.style.borderRadius = `${(mobile ? 22 : 28) * (1 - value)}px`;
+    const upper = radius * (1 - spread);
+    const lower = radius * (1 - value + 0.72 * bow);
+    header.style.borderRadius = `${upper}px ${upper}px ${lower}px ${lower}px`;
     header.style.setProperty('--nav-progress', String(value));
-    document.documentElement.style.setProperty(
-      '--anchor-offset',
-      `${top * (1 - value) + height + 20}px`,
-    );
-    document.documentElement.style.setProperty(
-      '--header-height',
-      `${height}px`,
-    );
+    // Updating an inherited variable on the root restyles every highlighted
+    // token and formula in a long post on each frame of docking.
+    const offset = `${top * (1 - value) + height + 20}px`;
+    document.documentElement.style.scrollPaddingTop = offset;
+    document
+      .querySelector<HTMLElement>('.toc')
+      ?.style.setProperty('--anchor-offset', offset);
     refreshGlass(surface);
   }
   function schedule() {
     if (frame || routeAnimation) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      paint(smooth(Math.min(1, Math.max(0, scrollY / 120))));
+      paint(dockProgress());
     });
   }
-  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (progress !== dockProgress()) schedule();
+    },
+    { passive: true },
+  );
   window.addEventListener('resize', schedule, { passive: true });
-  document.addEventListener('blog:language-change', schedule);
+  document.addEventListener('blog:language-change', () => {
+    schedule();
+    if (reduced.matches) return;
+    header.querySelector('.language-toggle span')?.animate(
+      [
+        { opacity: 0, transform: 'translateY(5px) scale(.85)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 260, easing: settle },
+    );
+  });
   const resumeScroll = () => {
+    if (!routeAnimation) return;
     cancelAnimationFrame(routeAnimation);
     routeAnimation = 0;
     schedule();
   };
+  reduced.addEventListener('change', () => {
+    resumeScroll();
+    schedule();
+  });
   window.addEventListener('wheel', resumeScroll, { passive: true });
   window.addEventListener('touchstart', resumeScroll, { passive: true });
 
@@ -257,7 +285,7 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
     frame = 0;
     cancelAnimationFrame(routeAnimation);
     const from = progress;
-    const to = smooth(Math.min(1, Math.max(0, scrollY / 120)));
+    const to = dockProgress();
     if (reduced.matches || Math.abs(from - to) < 0.001) {
       routeAnimation = 0;
       paint(to);
@@ -265,7 +293,7 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
     }
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 360);
+      const t = clamp((now - start) / 360);
       paint(from + (to - from) * (1 - (1 - t) ** 3));
       routeAnimation = t < 1 ? requestAnimationFrame(tick) : 0;
     };
@@ -273,115 +301,6 @@ const aboutActive = Astro.url.pathname.startsWith(blogUrl('about'));
   });
   paint(progress);
 
-  const duration = 280;
-  function initializePill(group: HTMLElement) {
-    const items = [...group.querySelectorAll<HTMLElement>('[data-pill-item]')];
-    if (!items.length) return;
-    const pill = document.createElement('span');
-    pill.className = 'selection-pill';
-    pill.setAttribute('aria-hidden', 'true');
-    group.prepend(pill);
-    let hovered: HTMLElement | undefined;
-    let target: HTMLElement | undefined;
-    let frame = 0;
-    let started = 0;
-    let origin = new Map<HTMLElement, number>();
-    let current = new Map<HTMLElement, number>();
-
-    // Interpolate item bounds, not stale pixel endpoints: the navbar can reshape
-    // while the pill travels, and rapid pointer changes continue from its position.
-    function weights(now: number) {
-      if (!target) return new Map<HTMLElement, number>();
-      const progress = reduced.matches
-        ? 1
-        : Math.min(1, (now - started) / duration);
-      const mix = 1 - (1 - progress) ** 3;
-      const result = new Map(
-        [...origin].map(([item, value]) => [item, value * (1 - mix)]),
-      );
-      result.set(target, (result.get(target) ?? 0) + mix);
-      return result;
-    }
-    function paint(now: number) {
-      frame = 0;
-      const bounds = group.getBoundingClientRect();
-      let x = 0,
-        y = 0,
-        width = 0,
-        height = 0;
-      current = weights(now);
-      for (const [item, weight] of current) {
-        if (!weight) continue;
-        const rect = item.getBoundingClientRect();
-        x +=
-          (rect.left - bounds.left - group.clientLeft + group.scrollLeft) *
-          weight;
-        y +=
-          (rect.top - bounds.top - group.clientTop + group.scrollTop) * weight;
-        width += rect.width * weight;
-        height += rect.height * weight;
-      }
-      pill.style.transform = `translate(${x}px, ${y}px)`;
-      pill.style.width = `${width}px`;
-      pill.style.height = `${height}px`;
-      if (!reduced.matches && now - started < duration) schedule();
-    }
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(paint);
-    }
-    function update() {
-      const next =
-        hovered ??
-        items.find((item) => item.matches(':focus-visible')) ??
-        items.find((item) =>
-          item.matches('[aria-current]:not([aria-current="false"])'),
-        ) ??
-        items[0];
-      if (next === target) return;
-      const now = performance.now();
-      origin = target ? current : new Map([[next, 1]]);
-      started = target && !reduced.matches ? now : now - duration;
-      target = next;
-      cancelAnimationFrame(frame);
-      paint(now);
-      group.dataset.pillReady = '';
-    }
-    function itemAt(event: PointerEvent) {
-      hovered =
-        event.pointerType === 'touch'
-          ? undefined
-          : items.find((item) => item.contains(event.target as Node));
-      update();
-    }
-    group.addEventListener('pointerover', itemAt);
-    group.addEventListener('pointermove', itemAt);
-    group.addEventListener('pointerleave', () => {
-      hovered = undefined;
-      update();
-    });
-    group.addEventListener('pointercancel', () => {
-      hovered = undefined;
-      update();
-    });
-    group.addEventListener('focusin', update);
-    group.addEventListener('focusout', () => queueMicrotask(update));
-    // Keyboard input takes over from a stationary mouse; touch leaves no sticky hover.
-    document.addEventListener('keydown', () => {
-      hovered = undefined;
-      update();
-    });
-    reduced.addEventListener('change', schedule);
-    const resize = new ResizeObserver(schedule);
-    resize.observe(group);
-    items.forEach((item) => resize.observe(item));
-    const selection = new MutationObserver(update);
-    selection.observe(group, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['aria-current'],
-    });
-    update();
-  }
   function initializeHeader() {
     applyTheme();
     requestAnimationFrame(() => {

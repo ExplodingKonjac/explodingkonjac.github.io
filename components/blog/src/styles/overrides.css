@@ -67,10 +67,6 @@
     animation: none !important;
     transition: none !important;
   }
-  .post-card:hover,
-  .tag-index a:hover {
-    transform: none;
-  }
 }
 @media print {
   :root {
@@ -155,7 +151,9 @@
   --refraction-dock: var(--nav-progress, 0);
   --free-edge: calc(100% * (1 - var(--nav-progress, 0)));
   /* Border alpha follows scroll progress directly, without an extra theme delay. */
-  transition: background-color 180ms ease;
+  transition:
+    background-color 180ms ease,
+    scale 380ms var(--spring);
   border-top-color: color-mix(
     in srgb,
     var(--rim) var(--free-edge),
@@ -236,6 +234,22 @@
   .site-header .header-tools {
     top: auto;
     bottom: calc(12px - 4px * var(--nav-progress, 0));
+  }
+}
+/* Leave four independent 44px targets beside the tools even with a classic
+   scrollbar and the floating bar at its narrowest. */
+@media (min-width: 390px) and (max-width: 431px) {
+  .site-header nav {
+    left: 6px;
+    right: 154px;
+    gap: 0;
+  }
+  .site-header nav a {
+    padding: 0 2px;
+  }
+  .site-header .header-tools {
+    right: 6px;
+    gap: 4px;
   }
 }
 @media (max-width: 389px) {

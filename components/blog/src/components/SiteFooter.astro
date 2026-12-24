@@ -53,15 +53,13 @@ const countParams = JSON.stringify({ count: posts.length });
 </div>
 
 <script>
-  import { refreshGlass } from '../lib/glass';
+  import { clamp, reduced } from '../lib/motion';
 
   const footer = document.querySelector<HTMLElement>('.site-footer')!;
-  const surface = footer.querySelector<HTMLElement>('.glass-surface')!;
   const details = footer.querySelector<HTMLElement>('.footer-details')!;
   const title = footer.querySelector<HTMLElement>('.footer-title')!;
   const copyright = footer.querySelector<HTMLElement>('.footer-copyright')!;
   const credit = footer.querySelector<HTMLElement>('.footer-credit')!;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let progress = 0;
   let target = 0;
   let animation = 0;
@@ -78,24 +76,30 @@ const countParams = JSON.stringify({ count: posts.length });
   let detailHeight = 0;
   let followBottom = false;
   let previousScrollY = scrollY;
-  const clamp = (value: number) => Math.min(1, Math.max(0, value));
   const atBottom = () =>
     scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
 
   function paint(value: number, keepBottom = false) {
     progress = clamp(value);
-    const width = compactWidth + (expandedWidth - compactWidth) * progress;
+    // Let the sides lead the lift, then tuck back under the growing title.
+    // Both dimensions follow the same path when a gesture reverses.
+    const bow = reduced.matches ? 0 : progress * (1 - progress);
+    const spread = progress + 0.62 * bow;
+    const width = compactWidth + (expandedWidth - compactWidth) * spread;
     const height = compactHeight + (expandedHeight - compactHeight) * progress;
     footer.style.width = `${width}px`;
     footer.style.height = `${height}px`;
-    footer.style.borderRadius = `${28 - progress * 6}px`;
+    const radius = 28 - progress * 6;
+    const top = radius + bow * 40;
+    footer.style.borderRadius = `${top}px ${top}px ${radius}px ${radius}px`;
 
     const compactTitleTop =
       (compactHeight - titleSize.height - copyrightSize.height - 4) / 2;
     const compactCopyrightTop = compactTitleTop + titleSize.height + 4;
     const titleTop = compactTitleTop + (16 - compactTitleTop) * progress;
     const copyrightLeft =
-      ((width - copyrightSize.width) / 2) * (1 - progress) + padding * progress;
+      ((compactWidth - copyrightSize.width) / 2) * (1 - progress) +
+      padding * progress;
     const copyrightTop =
       compactCopyrightTop +
       (expandedHeight - 18 - copyrightSize.height - compactCopyrightTop) *
@@ -147,7 +151,6 @@ const countParams = JSON.stringify({ count: posts.length });
       });
       previousScrollY = scrollY;
     }
-    refreshGlass(surface);
   }
 
   function measure() {
@@ -201,7 +204,7 @@ const countParams = JSON.stringify({ count: posts.length });
     const from = progress;
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 360);
+      const t = clamp((now - start) / 360);
       paint(from + (target - from) * (1 - (1 - t) ** 3), followBottom);
       animation = t < 1 ? requestAnimationFrame(tick) : 0;
     };
